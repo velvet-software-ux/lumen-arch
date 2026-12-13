@@ -20,7 +20,7 @@ failures_file="$LUMEN_STATE_DIR/guard-failures"
 failure_limit=${LUMEN_GUARD_FAILURE_LIMIT:-3}
 
 kill_launcher() {
-    pkill -f 'omarchy-launch-shell' 2>/dev/null
+    pkill -f '/usr/share/omarchy/bin/omarchy-launch-shell$' 2>/dev/null
 }
 
 failures() {
@@ -36,11 +36,9 @@ while true; do
     mode=$(lumen_mode)
 
     if [[ $mode == lumen ]]; then
-        omarchy=$(lumen_omarchy_pids)
-
-        if [[ -n $omarchy ]]; then
+        if [[ -n $(lumen_omarchy_pids) ]]; then
             kill_launcher
-            lumen_stop_pids $omarchy
+            lumen_stop_omarchy_shell
         fi
 
         if [[ -z $(lumen_lumen_pids) ]]; then

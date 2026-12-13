@@ -29,7 +29,7 @@ Singleton {
     readonly property string systemWidgets: "/usr/share/lumen/widgets"
     readonly property string logs: `${state}/logs`
     readonly property string backups: `${state}/backups`
-    readonly property string cli: "caelestia"
+    readonly property string cli: "lumen"
 
     function toLocalFile(path: url): string {
         path = Qt.resolvedUrl(path);

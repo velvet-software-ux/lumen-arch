@@ -28,7 +28,7 @@ lumen_qml_path() {
 }
 
 start_lumen() {
-    lumen_stop_pids $(lumen_omarchy_pids)
+    lumen_stop_omarchy_shell
 
     if lumen_pids 'quickshell/(lumen|default)/shell[.]qml$' | grep -q .; then
         return 0

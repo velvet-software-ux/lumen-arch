@@ -16,7 +16,26 @@ lumen
   lumen shell nexus open
   lumen toggle
   lumen status
+  lumen --version
 EOF
+}
+
+shell_version() {
+    local version_bin="${LUMEN_LIB_DIR:-/usr/lib/lumen}/version"
+    local local_bin
+
+    if [[ -x $version_bin ]]; then
+        "$version_bin" -s
+        return
+    fi
+
+    local_bin=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../Projects/lumen/build/lib/version
+    if [[ -x $local_bin ]]; then
+        "$local_bin" -s
+        return
+    fi
+
+    printf 'lumen %s\n' "${LUMEN_VERSION:-0.0.0}"
 }
 
 shell_cmd() {
@@ -57,6 +76,9 @@ shell_cmd() {
 case "${1:-}" in
     ""|-h|--help)
         usage
+        ;;
+    -V|--version|version)
+        shell_version
         ;;
     shell)
         shift

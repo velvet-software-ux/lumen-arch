@@ -159,7 +159,7 @@ configure_omarchy() {
     if [[ -f $BINDINGS ]]; then
         lumen_backup_once "$BINDINGS" >/dev/null || true
         lumen_write_block "$BINDINGS" "session" \
-            "hl.bind(\"SUPER + backslash\", \"Переключить оболочку\", \"$LUMEN_BIN_DIR/lumen-toggle\")
+            "o.bind(\"SUPER + backslash\", \"Переключить оболочку\", \"$LUMEN_BIN_DIR/lumen-toggle\")
 o.bind(\"SUPER + SPACE\", \"Лаунчер Lumen\", \"lumen shell drawers toggle launcher\")"
         lumen_log "бинды Super+\\ и Super+Space добавлены"
     fi
@@ -185,8 +185,8 @@ bind = SUPER, backslash, exec, $LUMEN_BIN_DIR/lumen-toggle"
     elif [[ -f $HYPRLAND_LUA ]]; then
         lumen_backup_once "$HYPRLAND_LUA" >/dev/null || true
         lumen_write_block "$HYPRLAND_LUA" "session" \
-            "hl.exec_once(\"$LUMEN_BIN_DIR/lumen-session\")
-hl.bind(\"SUPER + backslash\", \"Переключить оболочку\", \"$LUMEN_BIN_DIR/lumen-toggle\")"
+            "o.bind(\"SUPER + backslash\", \"Переключить оболочку\", \"$LUMEN_BIN_DIR/lumen-toggle\")
+hl.exec_once(\"$LUMEN_BIN_DIR/lumen-session\")"
         lumen_log "autostart и бинд Super+\\ добавлены в hyprland.lua"
     else
         lumen_warn "конфиг Hyprland не найден, автозапуск придётся добавить вручную"

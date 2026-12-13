@@ -26,7 +26,7 @@ Singleton {
     readonly property bool hasHyprpaper: probe.hyprpaper
     readonly property bool hasSwww: probe.swww
     readonly property bool hasLumenCli: probe.lumenCli
-    readonly property bool hasCaelestiaCli: probe.caelestiaCli
+    readonly property bool hasLegacyCli: probe.caelestiaCli
 
     readonly property bool ready: probe.done
     readonly property bool supportsWallpaper: hasSwww || hasHyprpaper

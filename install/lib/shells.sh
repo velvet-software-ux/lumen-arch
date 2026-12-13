@@ -78,3 +78,30 @@ lumen_wait_for() {
     done
     return 1
 }
+
+lumen_stop_omarchy_shell() {
+    local pid pids attempt
+
+    pkill -f '/usr/share/omarchy/bin/omarchy-restart-shell$' 2>/dev/null
+
+    for attempt in 1 2 3 4 5 6 7 8; do
+        pids=$(lumen_omarchy_pids)
+        [[ -z $pids ]] && return 0
+
+        for pid in $pids; do
+            quickshell kill --pid "$pid" >/dev/null 2>&1
+        done
+
+        sleep 0.2
+
+        pids=$(lumen_omarchy_pids)
+        if [[ -n $pids ]]; then
+            lumen_stop_pids $pids
+        fi
+
+        pkill -f '/usr/share/omarchy/bin/omarchy-launch-shell$' 2>/dev/null
+        sleep 0.2
+    done
+
+    [[ -z $(lumen_omarchy_pids) ]]
+}
