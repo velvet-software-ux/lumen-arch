@@ -50,10 +50,32 @@ remote_version() {
     curl -fsSL --max-time 12 "$RAW_URL" 2>/dev/null | head -1 | tr -d '[:space:]'
 }
 
+# Версия слева новее правой. Предрелизный суффикс при равных числах считается младше.
 version_gt() {
     local left=$1 right=$2
     [[ $left == "$right" ]] && return 1
-    [[ $(printf '%s\n%s\n' "$left" "$right" | sort -V | tail -1) == "$left" ]]
+
+    local lp=${left%%-*} ls=""
+    [[ $left == *-* ]] && ls=${left#*-}
+    local rp=${right%%-*} rs=""
+    [[ $right == *-* ]] && rs=${right#*-}
+
+    local -a la ra
+    IFS=. read -r -a la <<< "$lp"
+    IFS=. read -r -a ra <<< "$rp"
+
+    local i n=${#la[@]}
+    (( ${#ra[@]} > n )) && n=${#ra[@]}
+
+    for ((i = 0; i < n; i++)); do
+        local a=${la[i]:-0} b=${ra[i]:-0}
+        ((a > b)) && return 0
+        ((a < b)) && return 1
+    done
+
+    [[ -n $ls && -z $rs ]] && return 1
+    [[ -z $ls && -n $rs ]] && return 0
+    [[ $ls > $rs ]]
 }
 
 json_escape() {
@@ -97,6 +119,8 @@ cmd_check() {
     if version_gt "$latest" "$installed"; then
         available=true
         message="доступно обновление"
+    elif version_gt "$installed" "$latest"; then
+        message="установленная версия новее"
     fi
 
     write_result "$installed" "$latest" "$available" "$message"
@@ -113,8 +137,17 @@ cmd_apply() {
     step "Обновляю исходники"
     git -C "$dir" fetch --quiet "$REMOTE" "$BRANCH" || die "не удалось получить обновления"
 
-    local before after
+    local before after remote
     before=$(local_version "$dir")
+    remote=$(git -C "$dir" show "$REMOTE/$BRANCH:$VERSION_FILE" 2>/dev/null | head -1 | tr -d '[:space:]')
+
+    if [[ -n $remote ]] && version_gt "$before" "$remote"; then
+        warn "установленная версия $before новее, чем $remote на GitHub"
+        warn "обновление отменено, чтобы не откатиться назад"
+        write_result "$before" "$remote" false "установленная версия новее"
+        return 1
+    fi
+
     git -C "$dir" reset --hard --quiet "$REMOTE/$BRANCH" || die "не удалось обновить рабочую копию"
     after=$(local_version "$dir")
 

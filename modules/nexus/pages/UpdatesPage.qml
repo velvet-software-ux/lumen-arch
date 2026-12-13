@@ -13,6 +13,8 @@ PageBase {
 
     title: Tr.tr("Updates")
 
+    Component.onCompleted: Updater.check()
+
     ColumnLayout {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top

@@ -121,11 +121,20 @@ Singleton {
         }
     }
 
+    // Фоновая проверка редкая: чаще всего версию ловят при запуске
+    // оболочки и при открытии вкладки Updates, а не фоновым опросом.
+    readonly property int checkInterval: 15 * 60 * 1000
+
     Timer {
-        interval: 6 * 60 * 60 * 1000
+        id: periodic
+
+        interval: root.checkInterval + Math.floor(Math.random() * 120000)
         running: true
         repeat: true
         triggeredOnStart: true
-        onTriggered: root.check()
+        onTriggered: {
+            root.check();
+            interval = root.checkInterval + Math.floor(Math.random() * 120000);
+        }
     }
 }
