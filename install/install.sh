@@ -321,6 +321,27 @@ configure_hyprland_look() {
     lumen_log "скругления 25 отступы 0 рамка 0 столы вертикально размытие включено"
 }
 
+install_wallpapers() {
+    local source="$ROOT/wallpapers"
+    local target="${LUMEN_WALLPAPERS_DIR:-$HOME/Pictures/Wallpapers}"
+
+    [[ -d $source ]] || return 0
+
+    lumen_step "Ставлю обои"
+    lumen_ensure_dir "$target"
+
+    local count=0 file
+    for file in "$source"/*; do
+        [[ -f $file ]] || continue
+        # Не перезаписываем то, что пользователь уже положил сам.
+        [[ -e $target/$(basename "$file") ]] && continue
+        lumen_run cp -a "$file" "$target/"
+        count=$((count + 1))
+    done
+
+    lumen_log "добавлено обоев: $count, каталог: $target"
+}
+
 setup_builtin_plugins() {
     lumen_step "Настраиваю встроенные плагины"
 
@@ -375,6 +396,7 @@ do_install() {
     esac
 
     configure_hyprland_look
+    install_wallpapers
     setup_builtin_plugins
 
     verify_dependencies || lumen_warn "оболочка может работать неполноценно"
