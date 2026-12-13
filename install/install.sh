@@ -208,12 +208,16 @@ install_scripts() {
 
     local file
     for file in lumen lumen-plugin lumen-plugin-setup lumen-update lumen-launcher lumen-session lumen-toggle lumen-guard; do
-        lumen_run install -m755 "$ROOT/install/bin/$file" "$LUMEN_BIN_DIR/$file"
+        # Через временный файл и rename: подмена на месте обнулила бы
+        # скрипт, который прямо сейчас выполняется (апдейтер зовёт установщик).
+        lumen_run install -m755 "$ROOT/install/bin/$file" "$LUMEN_BIN_DIR/.$file.new"
+        lumen_run mv -f "$LUMEN_BIN_DIR/.$file.new" "$LUMEN_BIN_DIR/$file"
     done
 
     lumen_ensure_dir "$HOME/.local/lib/lumen"
     for file in common.sh shells.sh; do
-        lumen_run install -m644 "$ROOT/install/lib/$file" "$HOME/.local/lib/lumen/$file"
+        lumen_run install -m644 "$ROOT/install/lib/$file" "$HOME/.local/lib/lumen/.$file.new"
+        lumen_run mv -f "$HOME/.local/lib/lumen/.$file.new" "$HOME/.local/lib/lumen/$file"
     done
 
     lumen_ensure_dir "$LUMEN_STATE_DIR"
