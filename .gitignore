@@ -3,3 +3,4 @@ build/
 *.swp
 .directory
 compile_commands.json
+plugins/system/airpods/daemon/build/

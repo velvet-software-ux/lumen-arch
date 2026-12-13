@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import Lumen
 import qs.components.misc
+import qs.core
 import qs.services
 import qs.modules.nexus
 
@@ -145,6 +146,34 @@ Scope {
         }
 
         target: "nexus"
+    }
+
+    IpcHandler {
+        function list(): string {
+            return PluginRegistry.plugins.map(p => `${p.id} ${p.version} ${PluginRegistry.isEnabled(p.id) ? "on" : "off"}`).join("\n");
+        }
+
+        function enabled(): string {
+            return PluginRegistry.enabledFor("dashboard").map(p => p.id).join("\n");
+        }
+
+        function toggle(id: string): void {
+            PluginRegistry.toggle(id);
+        }
+
+        function rescan(): void {
+            PluginRegistry.rescan();
+        }
+
+        function services(): string {
+            return Object.keys(PluginServices.services).join("\n");
+        }
+
+        function failures(): string {
+            return JSON.stringify(PluginServices.failures);
+        }
+
+        target: "plugins"
     }
 
     IpcHandler {

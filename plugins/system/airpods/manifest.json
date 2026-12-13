@@ -1,0 +1,43 @@
+{
+    "id": "lumen.airpods",
+    "name": "AirPods",
+    "version": "1.0.0",
+    "api": 1,
+    "author": "Velvet",
+    "repository": "https://github.com/velvet-software-ux/lumen-arch",
+    "license": "MIT",
+    "description": "AirPods in the Lumen bar: per-pod and case battery, listening mode, adaptive noise level, conversation awareness, one-bud ANC and ear detection.",
+    "credits": {
+        "basedOn": "https://github.com/thisisgm/omarchy-pods",
+        "author": "GM",
+        "note": "The daemon under daemon/ is a fork of librepods by Kavish Devar, GPL-3.0."
+    },
+    "system": true,
+    "enabledByDefault": false,
+    "requires": {
+        "commands": [
+            "lumen-airpods-ctl"
+        ],
+        "optional": [
+            "bluetooth"
+        ]
+    },
+    "surfaces": [
+        "dashboard"
+    ],
+    "entry": {
+        "service": "Service.qml",
+        "tab": "Tab.qml",
+        "icon": "AirPodsIcon.qml",
+        "model": "Model.js"
+    },
+    "settings": [
+        {
+            "key": "hideWhenDisconnected",
+            "type": "boolean",
+            "label": "Hide the tab when no AirPods are connected",
+            "default": true
+        }
+    ],
+    "tabIcon": "headphones"
+}

@@ -9,6 +9,7 @@ import Lumen.Config
 import Lumen.I18n
 import qs.components
 import qs.components.filedialog
+import qs.core
 
 Item {
     id: root
@@ -43,6 +44,21 @@ Item {
                 enabled: Config.dashboard.showWeather
             }
         ];
+
+        for (const plugin of PluginRegistry.enabledFor("dashboard")) {
+            if (!plugin.tab)
+                continue;
+            if (PluginRegistry.setting(plugin.id, "hideWhenDisconnected", true) && !PluginServices.service(plugin.id)?.hasAirPods)
+                continue;
+            allTabs.push({
+                component: pluginTabComponent,
+                iconName: plugin.tabIcon || "extension",
+                text: plugin.name,
+                enabled: true,
+                plugin: plugin
+            });
+        }
+
         return allTabs.filter(tab => tab.enabled);
     }
 
@@ -142,6 +158,11 @@ Item {
 
                         sourceComponent: modelData.component
 
+                        onLoaded: {
+                            if (item && modelData.plugin)
+                                item.plugin = modelData.plugin;
+                        }
+
                         Component.onCompleted: active = Qt.binding(() => {
                             if (index === view.currentIndex)
                                 return true;
@@ -180,6 +201,12 @@ Item {
                 id: weatherComponent
 
                 WeatherTab {}
+            }
+
+            Component {
+                id: pluginTabComponent
+
+                PluginTab {}
             }
 
             Behavior on contentX {

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=AirPods
+Comment=AirPods daemon for Lumen
+Exec=lumen-airpods
+Icon=lumen-airpods
+Terminal=false
+Categories=Audio;AudioVideo;Utility;Qt;

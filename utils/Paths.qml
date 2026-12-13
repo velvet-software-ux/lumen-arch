@@ -26,6 +26,8 @@ Singleton {
     readonly property string plugins: `${config}/plugins`
     readonly property string widgets: `${config}/widgets`
     readonly property string builtinWidgets: `${Quickshell.shellDir}/plugins/widgets`
+    readonly property string builtinPlugins: `${Quickshell.shellDir}/plugins/system`
+    readonly property string systemPlugins: "/usr/share/lumen/plugins"
     readonly property string systemWidgets: "/usr/share/lumen/widgets"
     readonly property string logs: `${state}/logs`
     readonly property string backups: `${state}/backups`

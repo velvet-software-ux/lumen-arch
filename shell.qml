@@ -28,6 +28,7 @@ ShellRoot {
 
     FontLoader {}
     ServiceLoader {}
+    PluginServicesLoader {}
 
     Background {}
     DesktopWidgets {}
