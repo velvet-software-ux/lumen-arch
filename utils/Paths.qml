@@ -19,9 +19,17 @@ Singleton {
 
     readonly property string imagecache: `${cache}/imagecache`
     readonly property string notifimagecache: `${imagecache}/notifs`
-    readonly property string wallsdir: Quickshell.env("CAELESTIA_WALLPAPERS_DIR") || absolutePath(GlobalConfig.paths.wallpaperDir)
-    readonly property string recsdir: Quickshell.env("CAELESTIA_RECORDINGS_DIR") || `${videos}/Recordings`
+    readonly property string wallsdir: Quickshell.env("LUMEN_WALLPAPERS_DIR") || absolutePath(GlobalConfig.paths.wallpaperDir)
+    readonly property string recsdir: Quickshell.env("LUMEN_RECORDINGS_DIR") || `${videos}/Recordings`
     readonly property string libdir: Quickshell.env("LUMEN_LIB_DIR") || "/usr/lib/lumen"
+
+    readonly property string plugins: `${config}/plugins`
+    readonly property string widgets: `${config}/widgets`
+    readonly property string builtinWidgets: `${Quickshell.shellDir}/plugins/widgets`
+    readonly property string systemWidgets: "/usr/share/lumen/widgets"
+    readonly property string logs: `${state}/logs`
+    readonly property string backups: `${state}/backups`
+    readonly property string cli: "caelestia"
 
     function toLocalFile(path: url): string {
         path = Qt.resolvedUrl(path);

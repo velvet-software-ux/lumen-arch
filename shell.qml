@@ -24,7 +24,7 @@ ShellRoot {
         value: root
     }
 
-    GSFLoader {}
+    FontLoader {}
     ServiceLoader {}
 
     Background {}
