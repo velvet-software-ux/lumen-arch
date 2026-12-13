@@ -27,6 +27,7 @@ usage() {
 lumen installer
 
   install.sh install [--local] [--no-packages] [--no-start] [--dry-run]
+  install.sh upgrade [--no-start] [--dry-run]
   install.sh uninstall [--dry-run]
   install.sh status
 
@@ -39,7 +40,7 @@ EOF
 
 while (($#)); do
     case "$1" in
-        install|uninstall|status) MODE=$1 ;;
+        install|upgrade|uninstall|status) MODE=$1 ;;
         --local) LOCAL=1 ;;
         --no-packages) SKIP_PACKAGES=1 ;;
         --no-start) SKIP_START=1 ;;
@@ -415,6 +416,31 @@ do_install() {
     lumen_log "раскладка виджетов: $LUMEN_CONFIG_HOME/lumen/layout.json"
 }
 
+do_upgrade() {
+    # Живую оболочку останавливаем до замены файлов: она читает их из
+    # каталога установки, и удаление на ходу её роняет.
+    if ((!SKIP_START)) && ((!LOCAL)); then
+        lumen_step "Останавливаю оболочку"
+        lumen_run pkill -f "quickshell -c lumen" >/dev/null 2>&1 || true
+        sleep 1
+    fi
+
+    lumen_step "Обновляю файлы оболочки"
+    install_shell_files
+    install_scripts
+    install_wallpapers
+    setup_builtin_plugins
+    verify_dependencies || lumen_warn "оболочка может работать неполноценно"
+
+    if ((SKIP_START)); then
+        lumen_log "файлы обновлены, перезапуск пропущен"
+        return 0
+    fi
+
+    lumen_step "Перезапускаю оболочку"
+    lumen_run "$LUMEN_BIN_DIR/lumen" shell --restart >/dev/null 2>&1 || lumen_warn "оболочка не перезапустилась"
+}
+
 do_uninstall() {
     lumen_step "Отключаю супервизор"
     lumen_run systemctl --user disable --now lumen-guard.service >/dev/null 2>&1 || true
@@ -457,6 +483,7 @@ do_status() {
 
 case "$MODE" in
     install) do_install ;;
+    upgrade) do_upgrade ;;
     uninstall) do_uninstall ;;
     status) do_status ;;
 esac

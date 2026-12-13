@@ -169,15 +169,13 @@ cmd_apply() {
         || die "не удалось настроить сборку"
     cmake --build "$build_dir" -j"$(nproc)" >/dev/null || die "сборка не удалась"
 
-    step "Обновляю встроенные плагины"
-    local plugin_dir="$CONFIG_HOME/quickshell/lumen/plugins/system"
-    if [[ -d $plugin_dir ]]; then
-        local manifest id
-        while IFS= read -r manifest; do
-            id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("id",""))' "$manifest" 2>/dev/null)
-            [[ -n $id ]] || continue
-            "$HOME/.local/bin/lumen-plugin" setup "$id" >/dev/null 2>&1 || warn "плагин $id не обновился"
-        done < <(find "$plugin_dir" -mindepth 2 -maxdepth 3 -name manifest.json -type f 2>/dev/null)
+    # Файлы, обои и плагины обновляет сам установщик: он знает, куда
+    # установлена оболочка, и не ставит пакеты повторно.
+    step "Обновляю файлы, обои и плагины"
+    if [[ -x $dir/install/install.sh ]]; then
+        "$dir/install/install.sh" upgrade --no-start || die "не удалось обновить файлы"
+    else
+        warn "установщик не найден, файлы не обновлены"
     fi
 
     write_result "$after" "$after" false "версия актуальна"
