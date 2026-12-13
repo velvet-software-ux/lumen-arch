@@ -1,0 +1,16 @@
+{
+    "id": "resources",
+    "name": "Resources",
+    "description": "CPU memory and disk usage",
+    "version": "1.0.0",
+    "author": "Lumen",
+    "api": 1,
+    "entry": "Widget.qml",
+    "surfaces": ["desktop", "dashboard"],
+    "sizes": ["small", "medium"],
+    "defaults": {
+        "showCpu": true,
+        "showMemory": true,
+        "showStorage": true
+    }
+}

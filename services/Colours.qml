@@ -114,10 +114,34 @@ Singleton {
     }
 
     FileView {
+        id: schemeView
+
         path: `${Paths.state}/scheme.json`
         watchChanges: true
+        printErrors: false
+
         onFileChanged: reload()
         onLoaded: root.load(text(), false)
+
+        onLoadFailed: error => {
+            if (error !== FileViewError.FileNotFound || fallback.loaded)
+                return;
+            fallback.reload();
+        }
+    }
+
+    FileView {
+        id: fallback
+
+        path: Quickshell.shellPath("assets/schemes/default-dark.json")
+        watchChanges: false
+        printErrors: false
+
+        onLoaded: {
+            if (schemeView.loaded)
+                return;
+            root.load(text(), false);
+        }
     }
 
     ImageAnalyser {

@@ -1,0 +1,14 @@
+{
+    "id": "calendar",
+    "name": "Calendar",
+    "description": "Month view with navigation",
+    "version": "1.0.0",
+    "author": "Lumen",
+    "api": 1,
+    "entry": "Widget.qml",
+    "surfaces": ["desktop", "dashboard"],
+    "sizes": ["medium", "large"],
+    "defaults": {
+        "showWeekNumbers": false
+    }
+}

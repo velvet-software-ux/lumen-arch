@@ -4,6 +4,7 @@ import Lumen.Config
 import qs.core
 import qs.utils
 import qs.components
+import qs.services
 
 Item {
     id: root

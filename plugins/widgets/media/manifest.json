@@ -1,0 +1,15 @@
+{
+    "id": "media",
+    "name": "Media",
+    "description": "Now playing with cover art and controls",
+    "version": "1.0.0",
+    "author": "Lumen",
+    "api": 1,
+    "entry": "Widget.qml",
+    "surfaces": ["desktop", "dashboard"],
+    "sizes": ["medium", "large"],
+    "defaults": {
+        "showControls": true,
+        "showAlbum": true
+    }
+}

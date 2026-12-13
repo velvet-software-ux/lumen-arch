@@ -1,0 +1,17 @@
+{
+    "id": "clock",
+    "name": "Clock",
+    "description": "Time and date",
+    "version": "1.0.0",
+    "author": "Lumen",
+    "api": 1,
+    "entry": "Widget.qml",
+    "surfaces": ["desktop", "dashboard", "lock"],
+    "sizes": ["small", "medium", "large"],
+    "defaults": {
+        "showSeconds": false,
+        "showDate": true,
+        "use24Hour": true,
+        "vertical": false
+    }
+}
