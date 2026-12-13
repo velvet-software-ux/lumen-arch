@@ -16,6 +16,13 @@ PageBase {
 
     title: Tr.tr("Plugins")
 
+    function runSetup(id) {
+        const terminal = GlobalConfig.general.apps.terminal;
+        const command = ["lumen-plugin-setup", id];
+        const args = terminal.length > 0 ? [...terminal, "-e", ...command] : command;
+        Quickshell.execDetached(args);
+    }
+
     ColumnLayout {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
@@ -85,8 +92,16 @@ PageBase {
                                 color: Colours.palette.m3outline
                             }
 
+                            StyledText {
+                                visible: PluginRegistry.needsSetup(modelData)
+                                text: Tr.tr("Needs setup")
+                                font: Tokens.font.label.small
+                                color: Colours.palette.m3error
+                            }
+
                             StyledSwitch {
                                 checked: PluginRegistry.isEnabled(modelData.id)
+                                disabled: PluginRegistry.needsSetup(modelData)
                                 onToggled: PluginRegistry.setEnabled(modelData.id, checked)
                             }
                         }
@@ -120,6 +135,12 @@ PageBase {
 
                             Item {
                                 Layout.fillWidth: true
+                            }
+
+                            TextButton {
+                                visible: PluginRegistry.needsSetup(modelData)
+                                text: Tr.tr("Set up")
+                                onClicked: root.runSetup(modelData.id)
                             }
 
                             TextButton {

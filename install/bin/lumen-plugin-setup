@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+
+set -uo pipefail
+
+id=${1:-}
+[[ -n $id ]] || { printf 'no plugin id\n' >&2; exit 1; }
+
+lumen_bin=$(command -v lumen || printf '%s\n' "$HOME/.local/bin/lumen")
+
+"$lumen_bin" plugin setup "$id"
+status=$?
+
+printf '\n'
+if ((status == 0)); then
+    printf 'Готово. Можно закрыть окно.\n'
+else
+    printf 'Настройка не удалась, код %d.\n' "$status"
+fi
+
+printf 'Нажмите Enter, чтобы закрыть.\n'
+read -r _
+exit "$status"

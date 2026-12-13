@@ -53,7 +53,7 @@ Singleton {
     }
 
     function enabledFor(surface) {
-        return root.withSurface(surface).filter(plugin => root.isEnabled(plugin.id) && Guard.allows(plugin.id));
+        return root.withSurface(surface).filter(plugin => root.isEnabled(plugin.id) && Guard.allows(plugin.id) && !root.needsSetup(plugin));
     }
 
     function setEnabled(id, enabled) {
@@ -83,6 +83,52 @@ Singleton {
         settings[id] = plugin;
         store.patch({ settings: settings });
         root.changed();
+    }
+
+    function needsSetup(plugin) {
+        if (!plugin || !Array.isArray(plugin.setupCommands) || plugin.setupCommands.length === 0)
+            return false;
+
+        for (const command of plugin.setupCommands) {
+            if (!root.commandCache[command])
+                return true;
+        }
+        return false;
+    }
+
+    property var commandCache: ({})
+
+    function probeCommands() {
+        const all = [];
+        for (const plugin of root.plugins) {
+            for (const command of plugin.setupCommands ?? [])
+                all.push(command);
+        }
+
+        if (all.length === 0) {
+            root.commandCache = ({});
+            return;
+        }
+
+        probe.command = ["sh", "-c", all.map(c => `command -v '${c}' >/dev/null 2>&1 && echo '${c}=1' || echo '${c}=0'`).join("\n")];
+        probe.running = true;
+    }
+
+    Process {
+        id: probe
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const next = {};
+                for (const line of text.trim().split("\n")) {
+                    const idx = line.indexOf("=");
+                    if (idx > 0)
+                        next[line.slice(0, idx)] = line.slice(idx + 1) === "1";
+                }
+                root.commandCache = next;
+                root.changed();
+            }
+        }
     }
 
     function rescan() {
@@ -117,6 +163,8 @@ Singleton {
             surfaces: Array.isArray(manifest.surfaces) ? manifest.surfaces : [],
             settings: Array.isArray(manifest.settings) ? manifest.settings : [],
             requires: manifest.requires ?? ({}),
+            setup: manifest.setup ?? null,
+            setupCommands: Array.isArray(manifest.setup?.commands) ? manifest.setup.commands : [],
             tabIcon: String(manifest.tabIcon ?? ""),
             dir: dir,
             service: entry.service ? `${dir}/${entry.service}` : "",
@@ -173,6 +221,7 @@ Singleton {
 
         onExited: {
             root.scanning = false;
+            root.probeCommands();
             root.rescanFinished();
         }
     }
@@ -246,6 +295,13 @@ Singleton {
 
         interval: 3000
         onTriggered: watcher.running = true
+    }
+
+    Timer {
+        interval: 4000
+        repeat: true
+        running: root.plugins.some(plugin => root.needsSetup(plugin))
+        onTriggered: root.probeCommands()
     }
 
     Component.onCompleted: root.rescan()

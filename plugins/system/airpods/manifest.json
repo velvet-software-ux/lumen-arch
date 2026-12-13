@@ -39,5 +39,31 @@
             "default": true
         }
     ],
-    "tabIcon": "headphones"
+    "tabIcon": "headphones",
+    "setup": {
+        "packages": [
+            "cmake",
+            "ninja",
+            "qt6-connectivity",
+            "qt6-tools",
+            "pkgconf",
+            "libpulse"
+        ],
+        "build": {
+            "dir": "daemon",
+            "system": "cmake",
+            "args": [
+                "-DBUILD_TESTING=OFF"
+            ],
+            "prefix": "~/.local"
+        },
+        "service": {
+            "unit": "lumen-airpods.service",
+            "scope": "user"
+        },
+        "commands": [
+            "lumen-airpods",
+            "lumen-airpods-ctl"
+        ]
+    }
 }

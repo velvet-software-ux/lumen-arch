@@ -1,0 +1,346 @@
+#!/usr/bin/env bash
+
+set -uo pipefail
+
+LUMEN_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+LUMEN_STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
+LUMEN_PLUGIN_DIR="$LUMEN_CONFIG_HOME/lumen/plugins"
+LUMEN_PLUGIN_STATE="$LUMEN_STATE_HOME/lumen/plugins"
+LUMEN_SYSTEM_PLUGIN_DIR="/usr/share/lumen/plugins"
+LUMEN_SHELL_PLUGIN_DIR="${LUMEN_SHELL_DIR:-$LUMEN_CONFIG_HOME/quickshell/lumen}/plugins/system"
+
+say() { printf '%s\n' "$*"; }
+step() { printf '\n== %s\n' "$*"; }
+warn() { printf '! %s\n' "$*" >&2; }
+die() { printf 'x %s\n' "$*" >&2; exit 1; }
+
+json_get() {
+    local file=$1 key=$2
+    python3 - "$file" "$key" <<'PY'
+import json, sys
+path, key = sys.argv[1], sys.argv[2]
+try:
+    data = json.load(open(path))
+except Exception:
+    sys.exit(1)
+value = data
+for part in key.split("."):
+    if isinstance(value, dict):
+        value = value.get(part)
+    elif isinstance(value, list):
+        try:
+            value = value[int(part)]
+        except Exception:
+            sys.exit(1)
+    else:
+        sys.exit(1)
+    if value is None:
+        sys.exit(1)
+if isinstance(value, (dict, list)):
+    print(json.dumps(value))
+else:
+    print(value)
+PY
+}
+
+json_list() {
+    local file=$1 key=$2
+    python3 - "$file" "$key" <<'PY'
+import json, sys
+path, key = sys.argv[1], sys.argv[2]
+try:
+    data = json.load(open(path))
+except Exception:
+    sys.exit(0)
+value = data
+for part in key.split("."):
+    if isinstance(value, dict):
+        value = value.get(part)
+    else:
+        value = None
+        break
+if isinstance(value, list):
+    for item in value:
+        print(item)
+PY
+}
+
+manifest_for() {
+    local id=$1 candidate
+    for dir in "$LUMEN_PLUGIN_DIR" "$LUMEN_SYSTEM_PLUGIN_DIR" "$LUMEN_SHELL_PLUGIN_DIR"; do
+        [[ -d $dir ]] || continue
+        while IFS= read -r candidate; do
+            [[ -n $candidate ]] || continue
+            if [[ $(json_get "$candidate" id 2>/dev/null) == "$id" ]]; then
+                printf '%s\n' "$candidate"
+                return 0
+            fi
+        done < <(find "$dir" -mindepth 2 -maxdepth 4 -name manifest.json -type f 2>/dev/null)
+    done
+    return 1
+}
+
+plugin_state_write() {
+    local id=$1 status=$2 message=${3:-}
+    mkdir -p "$LUMEN_PLUGIN_STATE"
+    python3 - "$LUMEN_PLUGIN_STATE/$id.json" "$status" "$message" <<'PY'
+import json, sys, time
+path, status, message = sys.argv[1], sys.argv[2], sys.argv[3]
+doc = {"status": status, "message": message, "at": int(time.time())}
+json.dump(doc, open(path, "w"), indent=4)
+PY
+}
+
+missing_commands() {
+    local manifest=$1 cmd
+    while IFS= read -r cmd; do
+        [[ -n $cmd ]] || continue
+        command -v "$cmd" >/dev/null 2>&1 || printf '%s\n' "$cmd"
+    done < <(json_list "$manifest" "setup.commands")
+}
+
+install_packages() {
+    local manifest=$1
+    local pkgs=()
+    while IFS= read -r pkg; do
+        [[ -n $pkg ]] || continue
+        pacman -Qq "$pkg" >/dev/null 2>&1 || pkgs+=("$pkg")
+    done < <(json_list "$manifest" "setup.packages")
+
+    ((${#pkgs[@]})) || return 0
+
+    step "Устанавливаю пакеты: ${pkgs[*]}"
+    if ((EUID == 0)); then
+        pacman -S --needed --noconfirm "${pkgs[@]}" || return 1
+    else
+        sudo pacman -S --needed --noconfirm "${pkgs[@]}" || return 1
+    fi
+}
+
+build_plugin() {
+    local manifest=$1 dir system args prefix build_dir
+
+    dir=$(json_get "$manifest" "setup.build.dir" 2>/dev/null) || return 0
+    [[ -n $dir ]] || return 0
+
+    system=$(json_get "$manifest" "setup.build.system" 2>/dev/null || printf 'cmake')
+    prefix=$(json_get "$manifest" "setup.build.prefix" 2>/dev/null || printf '%s' "$HOME/.local")
+    prefix="${prefix/#\~/$HOME}"
+
+    local source_dir
+    source_dir="$(dirname "$manifest")/$dir"
+    [[ -d $source_dir ]] || die "нет каталога сборки: $source_dir"
+
+    build_dir="$source_dir/build"
+
+    mapfile -t args < <(json_list "$manifest" "setup.build.args")
+
+    step "Собираю $system в $source_dir"
+    case "$system" in
+        cmake)
+            cmake -S "$source_dir" -B "$build_dir" -G Ninja -DCMAKE_BUILD_TYPE=Release "${args[@]}" || return 1
+            cmake --build "$build_dir" -j"$(nproc)" || return 1
+            cmake --install "$build_dir" --prefix "$prefix" || return 1
+            ;;
+        make)
+            make -C "$source_dir" "${args[@]}" || return 1
+            make -C "$source_dir" install PREFIX="$prefix" || return 1
+            ;;
+        *)
+            die "неизвестная система сборки: $system"
+            ;;
+    esac
+}
+
+enable_service() {
+    local manifest=$1 unit scope
+    unit=$(json_get "$manifest" "setup.service.unit" 2>/dev/null) || return 0
+    [[ -n $unit ]] || return 0
+
+    scope=$(json_get "$manifest" "setup.service.scope" 2>/dev/null || printf 'user')
+
+    step "Включаю службу $unit"
+    if [[ $scope == system ]]; then
+        sudo systemctl daemon-reload || return 1
+        sudo systemctl enable --now "$unit" || return 1
+    else
+        systemctl --user daemon-reload || return 1
+        systemctl --user enable --now "$unit" || return 1
+    fi
+}
+
+disable_service() {
+    local manifest=$1 unit scope
+    unit=$(json_get "$manifest" "setup.service.unit" 2>/dev/null) || return 0
+    [[ -n $unit ]] || return 0
+
+    scope=$(json_get "$manifest" "setup.service.scope" 2>/dev/null || printf 'user')
+    if [[ $scope == system ]]; then
+        sudo systemctl disable --now "$unit" >/dev/null 2>&1 || true
+    else
+        systemctl --user disable --now "$unit" >/dev/null 2>&1 || true
+    fi
+}
+
+cmd_setup() {
+    local id=${1:-}
+    [[ -n $id ]] || die "укажите id плагина"
+
+    local manifest
+    manifest=$(manifest_for "$id") || die "плагин не найден: $id"
+
+    say "Плагин: $(json_get "$manifest" name) $(json_get "$manifest" version)"
+
+    if ! install_packages "$manifest"; then
+        plugin_state_write "$id" failed "пакеты не установились"
+        die "пакеты не установились"
+    fi
+
+    if ! build_plugin "$manifest"; then
+        plugin_state_write "$id" failed "сборка не удалась"
+        die "сборка не удалась"
+    fi
+
+    if ! enable_service "$manifest"; then
+        plugin_state_write "$id" failed "служба не включилась"
+        die "служба не включилась"
+    fi
+
+    local missing
+    missing=$(missing_commands "$manifest")
+    if [[ -n $missing ]]; then
+        plugin_state_write "$id" failed "нет команд: $missing"
+        printf 'x не найдены команды: %s\n' "$missing" >&2
+        printf '  либо пакеты не установились, либо плагин объявил в манифесте\n' >&2
+        printf '  команду, которой нет в системе и которую он не собирает.\n' >&2
+        exit 1
+    fi
+
+    plugin_state_write "$id" ok ""
+    step "Готово"
+    say "Плагин $id настроен"
+}
+
+cmd_install() {
+    local source=${1:-}
+    [[ -n $source ]] || die "укажите путь или ссылку на плагин"
+
+    local tmp="" name
+    if [[ $source =~ ^(https?|git):// || $source == *.git ]]; then
+        tmp=$(mktemp -d)
+        say "Клонирую $source"
+        git clone --depth 1 -q "$source" "$tmp/repo" || die "не удалось склонировать"
+        source="$tmp/repo"
+    fi
+
+    [[ -f $source/manifest.json ]] || die "в $source нет manifest.json"
+
+    local id
+    id=$(json_get "$source/manifest.json" id) || die "в манифесте нет id"
+    name=${id##*.}
+
+    mkdir -p "$LUMEN_PLUGIN_DIR"
+    local target="$LUMEN_PLUGIN_DIR/$name"
+
+    step "Устанавливаю $id в $target"
+    rm -rf "$target"
+    mkdir -p "$target"
+    tar -C "$source" --exclude=build --exclude=.git -cf - . | tar -C "$target" -xf - || die "не удалось скопировать"
+
+    [[ -n $tmp ]] && rm -rf "$tmp"
+
+    plugin_state_write "$id" needed ""
+    say "Плагин установлен и выключен"
+    say "Включите его в настройках, вкладка Plugins"
+
+    if [[ $(json_get "$target/manifest.json" "setup.build.dir" 2>/dev/null) ]]; then
+        say "Для работы нужна настройка: lumen plugin setup $id"
+    fi
+}
+
+cmd_remove() {
+    local id=${1:-}
+    [[ -n $id ]] || die "укажите id плагина"
+
+    local manifest
+    manifest=$(manifest_for "$id") || die "плагин не найден: $id"
+
+    local dir
+    dir=$(dirname "$manifest")
+    case "$dir" in
+        "$LUMEN_PLUGIN_DIR"/*) ;;
+        *) die "это встроенный плагин, удалять его нельзя" ;;
+    esac
+
+    disable_service "$manifest"
+    step "Удаляю $dir"
+    rm -rf "$dir"
+    rm -f "$LUMEN_PLUGIN_STATE/$id.json"
+    say "Плагин $id удалён"
+}
+
+cmd_status() {
+    local id=${1:-}
+    [[ -n $id ]] || die "укажите id плагина"
+
+    local manifest
+    manifest=$(manifest_for "$id") || die "плагин не найден: $id"
+
+    local missing
+    missing=$(missing_commands "$manifest")
+
+    printf 'id:      %s\n' "$id"
+    printf 'имя:     %s\n' "$(json_get "$manifest" name)"
+    printf 'версия:  %s\n' "$(json_get "$manifest" version)"
+    printf 'папка:   %s\n' "$(dirname "$manifest")"
+
+    if [[ -z $missing ]]; then
+        printf 'состояние: готов\n'
+    else
+        printf 'состояние: нужна настройка\n'
+        printf 'нет команд: %s\n' "$missing"
+    fi
+}
+
+cmd_list() {
+    local manifest id missing state
+    for dir in "$LUMEN_PLUGIN_DIR" "$LUMEN_SYSTEM_PLUGIN_DIR" "$LUMEN_SHELL_PLUGIN_DIR"; do
+        [[ -d $dir ]] || continue
+        while IFS= read -r manifest; do
+            [[ -n $manifest ]] || continue
+            id=$(json_get "$manifest" id 2>/dev/null) || continue
+            missing=$(missing_commands "$manifest")
+            if [[ -z $missing ]]; then
+                state="готов"
+            else
+                state="нужна настройка"
+            fi
+            printf '%-24s %-10s %s\n' "$id" "$(json_get "$manifest" version)" "$state"
+        done < <(find "$dir" -mindepth 2 -maxdepth 4 -name manifest.json -type f 2>/dev/null)
+    done
+}
+
+usage() {
+    cat <<'EOF'
+lumen plugin
+
+  lumen plugin list
+  lumen plugin status <id>
+  lumen plugin install <путь|ссылка>
+  lumen plugin setup <id>
+  lumen plugin remove <id>
+
+Плагин объявляет в manifest.json, что ему нужно:
+пакеты, сборку и службу. setup выполняет всё это сам.
+EOF
+}
+
+case "${1:-}" in
+    list) cmd_list ;;
+    status) shift; cmd_status "$@" ;;
+    install) shift; cmd_install "$@" ;;
+    setup) shift; cmd_setup "$@" ;;
+    remove) shift; cmd_remove "$@" ;;
+    -h|--help|"") usage ;;
+    *) die "неизвестная команда: $1" ;;
+esac

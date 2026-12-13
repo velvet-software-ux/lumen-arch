@@ -103,7 +103,7 @@ install_scripts() {
     lumen_ensure_dir "$LUMEN_BIN_DIR"
 
     local file
-    for file in lumen lumen-session lumen-toggle lumen-guard; do
+    for file in lumen lumen-plugin lumen-plugin-setup lumen-session lumen-toggle lumen-guard; do
         lumen_run install -m755 "$ROOT/install/bin/$file" "$LUMEN_BIN_DIR/$file"
     done
 
@@ -214,6 +214,28 @@ configure_hyprland_look() {
     lumen_log "скругления 25 отступы 0 рамка 0 столы вертикально размытие включено"
 }
 
+setup_builtin_plugins() {
+    lumen_step "Настраиваю встроенные плагины"
+
+    local plugin_dir="$LUMEN_CONFIG_HOME/quickshell/lumen/plugins/system"
+    [[ -d $plugin_dir ]] || return 0
+
+    local manifest id
+    while IFS= read -r manifest; do
+        [[ -n $manifest ]] || continue
+        id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("id",""))' "$manifest" 2>/dev/null)
+        [[ -n $id ]] || continue
+
+        if ((LUMEN_DRY_RUN)); then
+            lumen_log "[dry] lumen plugin setup $id"
+            continue
+        fi
+
+        lumen_log "настраиваю $id"
+        "$LUMEN_BIN_DIR/lumen-plugin" setup "$id" || lumen_warn "плагин $id не настроен, включите вручную в настройках"
+    done < <(find "$plugin_dir" -mindepth 2 -maxdepth 3 -name manifest.json -type f 2>/dev/null)
+}
+
 enable_guard() {
     lumen_step "Включаю супервизор оболочки"
     lumen_run systemctl --user daemon-reload
@@ -248,6 +270,7 @@ do_install() {
     esac
 
     configure_hyprland_look
+    setup_builtin_plugins
 
     if ((SKIP_START)); then
         lumen_log "конфигурация готова, запуск пропущен"
@@ -280,7 +303,7 @@ do_uninstall() {
     lumen_run systemctl --user enable --now "$OWE_UNIT" >/dev/null 2>&1 || true
 
     lumen_step "Убираю файлы"
-    lumen_run rm -f "$LUMEN_BIN_DIR/lumen-session" "$LUMEN_BIN_DIR/lumen-toggle" "$LUMEN_BIN_DIR/lumen-guard"
+    lumen_run rm -f "$LUMEN_BIN_DIR/lumen" "$LUMEN_BIN_DIR/lumen-plugin" "$LUMEN_BIN_DIR/lumen-plugin-setup" "$LUMEN_BIN_DIR/lumen-session" "$LUMEN_BIN_DIR/lumen-toggle" "$LUMEN_BIN_DIR/lumen-guard"
     lumen_run rm -rf "$LUMEN_CONFIG_HOME/quickshell/lumen"
 
     lumen_step "Возвращаю оболочку Omarchy"
