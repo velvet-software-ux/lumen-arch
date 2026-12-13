@@ -66,6 +66,7 @@ LUMEN_REPO_PACKAGES=(
     jq
     fish
     bash
+    imagemagick
 )
 
 # Пакеты, которых нет в официальных репозиториях.
@@ -73,13 +74,11 @@ LUMEN_AUR_PACKAGES=(
     libcava
     qt6-m3shapes-git
     python-materialyoucolor
-    caelestia-cli
 )
 
 # Команды, без которых оболочка не работает. Проверяются после установки.
 LUMEN_REQUIRED_COMMANDS=(
     quickshell
-    caelestia
     hyprctl
     wpctl
     nmcli

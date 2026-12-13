@@ -40,22 +40,29 @@ shell_version() {
     printf 'lumen %s\n' "${LUMEN_VERSION:-0.0.0}"
 }
 
-cli_state_shim() {
-    local state_home="${XDG_STATE_HOME:-$HOME/.local/state}"
-    local shim="$state_home/lumen-cli"
-
-    mkdir -p "$shim"
-    ln -sfn "$state_home/lumen" "$shim/caelestia"
-    printf '%s\n' "$shim"
+cli_root() {
+    local candidates=(
+        "${LUMEN_CLI_DIR:-}"
+        "${LUMEN_LIB_DIR:-/usr/lib/lumen}/cli"
+        "$HOME/.local/lib/lumen/cli"
+        "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/lumen/cli"
+        "/etc/xdg/quickshell/lumen/cli"
+    )
+    local dir
+    for dir in "${candidates[@]}"; do
+        [[ -n $dir && -f $dir/lumen_cli/__init__.py ]] && printf '%s\n' "$dir" && return 0
+    done
+    return 1
 }
 
 delegate_cli() {
-    if ! command -v caelestia >/dev/null 2>&1; then
-        printf 'lumen: caelestia CLI not installed\n' >&2
+    local root
+    root=$(cli_root) || {
+        printf 'lumen: CLI not found\n' >&2
         exit 1
-    fi
+    }
 
-    XDG_STATE_HOME="$(cli_state_shim)" exec caelestia "$@"
+    exec env PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}" python3 -m lumen_cli "$@"
 }
 
 shell_cmd() {

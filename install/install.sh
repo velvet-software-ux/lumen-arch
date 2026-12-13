@@ -192,7 +192,7 @@ install_shell_files() {
     fi
 
     lumen_run sudo install -d "$INSTALL_DIR"
-    for dir in assets components core modules plugins services utils; do
+    for dir in assets cli components core modules plugins services utils; do
         lumen_run sudo rm -rf "$INSTALL_DIR/$dir"
         lumen_run sudo cp -a "$ROOT/$dir" "$INSTALL_DIR/$dir"
     done
