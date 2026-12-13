@@ -104,7 +104,7 @@ install_scripts() {
     lumen_ensure_dir "$LUMEN_BIN_DIR"
 
     local file
-    for file in lumen lumen-plugin lumen-plugin-setup lumen-update lumen-session lumen-toggle lumen-guard; do
+    for file in lumen lumen-plugin lumen-plugin-setup lumen-update lumen-launcher lumen-session lumen-toggle lumen-guard; do
         lumen_run install -m755 "$ROOT/install/bin/$file" "$LUMEN_BIN_DIR/$file"
     done
 
@@ -162,7 +162,8 @@ configure_omarchy() {
         lumen_backup_once "$BINDINGS" >/dev/null || true
         lumen_write_block "$BINDINGS" "session" \
             "o.bind(\"SUPER + backslash\", \"Переключить оболочку\", \"$LUMEN_BIN_DIR/lumen-toggle\")
-o.bind(\"SUPER + SPACE\", \"Лаунчер Lumen\", \"lumen shell drawers toggle launcher\")"
+hl.unbind(\"SUPER + SPACE\")
+o.bind(\"SUPER + SPACE\", \"Лаунчер\", \"$LUMEN_BIN_DIR/lumen-launcher\")"
         lumen_log "бинды Super+\\ и Super+Space добавлены"
     fi
 
@@ -188,6 +189,8 @@ bind = SUPER, backslash, exec, $LUMEN_BIN_DIR/lumen-toggle"
         lumen_backup_once "$HYPRLAND_LUA" >/dev/null || true
         lumen_write_block "$HYPRLAND_LUA" "session" \
             "o.bind(\"SUPER + backslash\", \"Переключить оболочку\", \"$LUMEN_BIN_DIR/lumen-toggle\")
+hl.unbind(\"SUPER + SPACE\")
+o.bind(\"SUPER + SPACE\", \"Лаунчер\", \"$LUMEN_BIN_DIR/lumen-launcher\")
 hl.exec_once(\"$LUMEN_BIN_DIR/lumen-session\")"
         lumen_log "autostart и бинд Super+\\ добавлены в hyprland.lua"
     else
@@ -305,7 +308,7 @@ do_uninstall() {
     lumen_run systemctl --user enable --now "$OWE_UNIT" >/dev/null 2>&1 || true
 
     lumen_step "Убираю файлы"
-    lumen_run rm -f "$LUMEN_BIN_DIR/lumen" "$LUMEN_BIN_DIR/lumen-plugin" "$LUMEN_BIN_DIR/lumen-plugin-setup" "$LUMEN_BIN_DIR/lumen-update" "$LUMEN_BIN_DIR/lumen-session" "$LUMEN_BIN_DIR/lumen-toggle" "$LUMEN_BIN_DIR/lumen-guard"
+    lumen_run rm -f "$LUMEN_BIN_DIR/lumen" "$LUMEN_BIN_DIR/lumen-plugin" "$LUMEN_BIN_DIR/lumen-plugin-setup" "$LUMEN_BIN_DIR/lumen-update" "$LUMEN_BIN_DIR/lumen-launcher" "$LUMEN_BIN_DIR/lumen-session" "$LUMEN_BIN_DIR/lumen-toggle" "$LUMEN_BIN_DIR/lumen-guard"
     lumen_run rm -rf "$LUMEN_CONFIG_HOME/quickshell/lumen"
 
     lumen_step "Возвращаю оболочку Omarchy"

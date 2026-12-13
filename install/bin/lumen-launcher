@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+
+set -u
+
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/lumen"
+MODE_FILE="$STATE_DIR/mode"
+
+mode=""
+[[ -r $MODE_FILE ]] && mode=$(head -1 "$MODE_FILE")
+[[ -n $mode ]] || mode=lumen
+
+if [[ $mode == lumen ]]; then
+    exec lumen shell drawers toggle launcher
+fi
+
+exec omarchy-menu
