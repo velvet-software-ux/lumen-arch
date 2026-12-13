@@ -16,6 +16,7 @@ LUMEN_REPO_PACKAGES=(
     qt6-shadertools
     qt6-tools
     qt6-connectivity
+    qt6-imageformats
 
     # Библиотеки, которые линкует оболочка
     libqalculate
@@ -51,9 +52,18 @@ LUMEN_REPO_PACKAGES=(
     ttf-rubik-vf
     ttf-cascadia-code-nerd
 
+    # CLI: обои, схемы, скриншоты, запись
+    python
+    python-pillow
+    dart-sass
+    wl-clipboard
+    gpu-screen-recorder
+    dconf
+    cliphist
+    fuzzel
+
     # Скрипты Lumen
     jq
-    python
     fish
     bash
 )
@@ -62,11 +72,14 @@ LUMEN_REPO_PACKAGES=(
 LUMEN_AUR_PACKAGES=(
     libcava
     qt6-m3shapes-git
+    python-materialyoucolor
+    caelestia-cli
 )
 
 # Команды, без которых оболочка не работает. Проверяются после установки.
 LUMEN_REQUIRED_COMMANDS=(
     quickshell
+    caelestia
     hyprctl
     wpctl
     nmcli
