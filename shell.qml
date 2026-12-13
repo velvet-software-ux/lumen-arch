@@ -9,8 +9,10 @@ import "modules/drawers"
 import "modules/background"
 import "modules/areapicker"
 import "modules/lock"
+import "modules/widgets"
 import QtQuick
 import Quickshell
+import qs.core
 import qs.services
 
 ShellRoot {
@@ -28,12 +30,15 @@ ShellRoot {
     ServiceLoader {}
 
     Background {}
+    DesktopWidgets {}
+    WidgetEditorWindow {}
     Drawers {}
     AreaPicker {}
     Lock {
         id: lock
     }
 
+    WidgetShortcuts {}
     Shortcuts {}
     BatteryMonitor {}
     IdleMonitors {

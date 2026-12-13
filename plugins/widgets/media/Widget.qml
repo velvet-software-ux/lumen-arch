@@ -1,6 +1,7 @@
 import QtQuick
 import Lumen.Components
 import Lumen.Config
+import Lumen.Services
 import Lumen.I18n
 import qs.components
 import qs.components.controls
@@ -19,12 +20,6 @@ Item {
     readonly property real progress: {
         const active = root.player;
         return active?.length ? (active.position % active.length) / active.length : 0;
-    }
-
-    Behavior on progress {
-        Anim {
-            type: Anim.StandardLarge
-        }
     }
 
     Timer {

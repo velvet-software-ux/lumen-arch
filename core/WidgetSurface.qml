@@ -1,7 +1,6 @@
 import QtQuick
 import Quickshell
 import qs.core
-import qs.utils
 
 Item {
     id: root
@@ -12,7 +11,7 @@ Item {
     property real cellHeight: 120
     property real gap: 8
     property bool interactive: true
-    property bool guardVisible: false
+    property bool editing: WidgetEditor.active && WidgetEditor.surface === root.surface
 
     readonly property var placements: LayoutStore.placements(root.surface, root.screenName)
     readonly property int columns: Math.max(1, Math.floor((root.width + root.gap) / (root.cellWidth + root.gap)))
@@ -32,6 +31,7 @@ Item {
             maxColumns: root.columns
             maxRows: root.rows
             interactive: root.interactive
+            editing: root.editing
         }
     }
 }
