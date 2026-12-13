@@ -18,9 +18,19 @@ Item {
             required property var modelData
 
             readonly property string pluginId: modelData.id
+            readonly property string visibleWhen: modelData.visibleWhen ?? ""
+
+            readonly property bool visibleFlag: {
+                if (serviceLoader.visibleWhen.length === 0 || !serviceLoader.item)
+                    return true;
+                const value = serviceLoader.item[serviceLoader.visibleWhen];
+                return value === undefined ? true : value === true;
+            }
 
             asynchronous: true
             source: modelData.service
+
+            onVisibleFlagChanged: PluginServices.bump()
 
             onLoaded: {
                 if (!item)

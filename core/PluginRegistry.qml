@@ -166,6 +166,7 @@ Singleton {
             setup: manifest.setup ?? null,
             setupCommands: Array.isArray(manifest.setup?.commands) ? manifest.setup.commands : [],
             tabIcon: String(manifest.tabIcon ?? ""),
+            visibleWhen: String(manifest.visibleWhen ?? ""),
             dir: dir,
             service: entry.service ? `${dir}/${entry.service}` : "",
             tab: entry.tab ? `${dir}/${entry.tab}` : "",

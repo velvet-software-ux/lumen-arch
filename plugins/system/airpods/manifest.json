@@ -31,14 +31,6 @@
         "icon": "AirPodsIcon.qml",
         "model": "Model.js"
     },
-    "settings": [
-        {
-            "key": "hideWhenDisconnected",
-            "type": "boolean",
-            "label": "Hide the tab when no AirPods are connected",
-            "default": true
-        }
-    ],
     "tabIcon": "headphones",
     "setup": {
         "packages": [
@@ -65,5 +57,6 @@
             "lumen-airpods",
             "lumen-airpods-ctl"
         ]
-    }
+    },
+    "visibleWhen": "hasAirPods"
 }

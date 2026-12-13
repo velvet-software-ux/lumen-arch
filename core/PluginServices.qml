@@ -11,6 +11,8 @@ Singleton {
     property var services: ({})
     property var failures: ({})
 
+    property int revision: 0
+
     readonly property var enabled: PluginRegistry.enabledFor("dashboard")
 
     signal changed()
@@ -33,6 +35,10 @@ Singleton {
         delete next[id];
         root.services = next;
         root.changed();
+    }
+
+    function bump() {
+        root.revision += 1;
     }
 
     function reportFailure(id, reason) {

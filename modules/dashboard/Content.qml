@@ -45,11 +45,20 @@ Item {
             }
         ];
 
+        // Пересчёт при изменении подключения
+        PluginServices.revision;
+
         for (const plugin of PluginRegistry.enabledFor("dashboard")) {
             if (!plugin.tab)
                 continue;
-            if (PluginRegistry.setting(plugin.id, "hideWhenDisconnected", true) && !PluginServices.service(plugin.id)?.hasAirPods)
-                continue;
+
+            const when = plugin.visibleWhen ?? "";
+            if (when.length > 0) {
+                const service = PluginServices.service(plugin.id);
+                if (!service || service[when] !== true)
+                    continue;
+            }
+
             allTabs.push({
                 component: pluginTabComponent,
                 iconName: plugin.tabIcon || "extension",
