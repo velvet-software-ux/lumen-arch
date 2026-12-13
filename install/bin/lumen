@@ -38,6 +38,24 @@ shell_version() {
     printf 'lumen %s\n' "${LUMEN_VERSION:-0.0.0}"
 }
 
+cli_state_shim() {
+    local state_home="${XDG_STATE_HOME:-$HOME/.local/state}"
+    local shim="$state_home/lumen-cli"
+
+    mkdir -p "$shim"
+    ln -sfn "$state_home/lumen" "$shim/caelestia"
+    printf '%s\n' "$shim"
+}
+
+delegate_cli() {
+    if ! command -v caelestia >/dev/null 2>&1; then
+        printf 'lumen: caelestia CLI not installed\n' >&2
+        exit 1
+    fi
+
+    XDG_STATE_HOME="$(cli_state_shim)" exec caelestia "$@"
+}
+
 shell_cmd() {
     case "${1:-}" in
         ""|--daemon|-d)
@@ -91,10 +109,6 @@ case "${1:-}" in
         exec "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/lumen-session" status
         ;;
     *)
-        if command -v caelestia >/dev/null 2>&1; then
-            exec caelestia "$@"
-        fi
-        printf 'lumen: unknown command %s\n' "$1" >&2
-        exit 1
+        delegate_cli "$@"
         ;;
 esac

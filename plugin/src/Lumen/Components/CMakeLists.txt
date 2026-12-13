@@ -7,7 +7,6 @@ qml_module(lumen-components
         buttonrow.cpp
         circularindicatormanager.cpp
         linearindicatormanager.cpp
-        sparklineitem.cpp
         visualiserbars.cpp
     LIBRARIES
         Qt::Gui

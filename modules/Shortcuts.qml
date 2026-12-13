@@ -132,6 +132,10 @@ Scope {
             return screenState[drawer] ? "1" : "0";
         }
 
+        function dashboardTab(index: int): void {
+            ShellState.forActive().dashboardTab = index;
+        }
+
         target: "drawers"
     }
 
