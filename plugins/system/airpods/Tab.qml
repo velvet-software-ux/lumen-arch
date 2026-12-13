@@ -20,8 +20,11 @@ Item {
     readonly property bool modesVisible: root.ready && root.pods.hasAirPods && root.modes.length > 0
     readonly property bool caVisible: root.ready && root.pods.hasAirPods && root.pods.supportsConversationalAwareness
     readonly property bool oneBudVisible: root.ready && root.pods.hasAirPods && root.pods.supportsOneBudANC
+    readonly property bool batteryVisible: root.ready && root.pods.hasBattery
+    readonly property bool anyBattery: root.ready && (root.pods.leftPod.available || root.pods.rightPod.available || root.pods.caseBattery.available || root.pods.headsetBattery.available)
     readonly property bool guidanceVisible: root.ready && !root.pods.hasAirPods && !root.pods.hasBattery && !root.pods.schemaUnsupported
-    readonly property string podsVariant: root.ready ? (root.pods.isHeadset ? "max" : root.pods.isProSeries ? "pro" : "buds") : "buds"
+    readonly property string podIcon: root.pods.podIcon.length > 0 ? root.pods.podIcon : "pod3.png"
+    readonly property string caseIcon: root.pods.caseIcon.length > 0 ? root.pods.caseIcon : "pod4_case.png"
     readonly property int lowBatteryPercent: 20
     readonly property int adaptiveStepPercent: 5
 
@@ -37,187 +40,164 @@ Item {
         anchors.fill: parent
         spacing: Tokens.spacing.medium
 
-        RowLayout {
-            Layout.leftMargin: Tokens.padding.large
-            Layout.rightMargin: Tokens.padding.large
+        StyledText {
             Layout.fillWidth: true
-            spacing: Tokens.spacing.large
-
-            AirPodsIcon {
-                Layout.alignment: Qt.AlignVCenter
-                iconSize: Tokens.font.headline.large.pointSize * 2.2
-                color: pods.hasAirPods ? Colours.palette.m3primary : Colours.palette.m3outline
-                variant: root.podsVariant
-            }
-
-            Column {
-                Layout.fillWidth: true
-                spacing: Tokens.spacing.extraSmall
-
-                StyledText {
-                    text: root.heroTitle()
-                    font: Tokens.font.body.builders.large.size(28).weight(Font.DemiBold).build()
-                    color: Colours.palette.m3onSurface
-                    elide: Text.ElideRight
-                }
-
-                StyledText {
-                    text: root.heroMeta()
-                    font: Tokens.font.body.small
-                    color: Colours.palette.m3onSurfaceVariant
-                    elide: Text.ElideRight
-                }
-            }
-
-            StyledText {
-                Layout.alignment: Qt.AlignVCenter
-                visible: root.modesVisible
-                text: Model.noiseModeName(root.pods.noiseMode)
-                font: Tokens.font.label.builders.medium.weight(Font.Medium).build()
-                color: Colours.palette.m3primary
-            }
+            Layout.topMargin: Tokens.padding.medium
+            horizontalAlignment: Text.AlignHCenter
+            text: root.title()
+            color: Colours.palette.m3onSurface
+            font: Tokens.font.headline.builders.medium.build()
+            elide: Text.ElideRight
         }
 
         StyledText {
-            Layout.leftMargin: Tokens.padding.large
-            Layout.rightMargin: Tokens.padding.large
             Layout.fillWidth: true
-            visible: root.pods.actionStatus !== "" || (root.pods.lastError !== "" && root.pods.daemonReachable)
-            text: root.pods.actionStatus !== "" ? root.pods.actionStatus : root.pods.lastError
+            Layout.topMargin: -Tokens.spacing.small
+            horizontalAlignment: Text.AlignHCenter
+            visible: root.errorText() !== ""
+            text: root.errorText()
             color: Colours.palette.m3error
             font: Tokens.font.body.small
             wrapMode: Text.WordWrap
         }
 
         StyledRect {
+            Layout.fillWidth: true
             Layout.leftMargin: Tokens.padding.large
             Layout.rightMargin: Tokens.padding.large
-            Layout.fillWidth: true
-            visible: root.pods.hasBattery
-            implicitHeight: batteryColumn.implicitHeight + Tokens.padding.large * 2
+            visible: root.anyBattery
+            implicitHeight: podsRow.implicitHeight + Tokens.padding.extraLarge * 2
             radius: Tokens.rounding.extraLarge
             color: Colours.layer(Colours.palette.m3surfaceContainer, 2)
 
-            ColumnLayout {
-                id: batteryColumn
+            RowLayout {
+                id: podsRow
 
-                anchors.fill: parent
-                anchors.margins: Tokens.padding.large
-                spacing: Tokens.spacing.medium
+                anchors.centerIn: parent
+                spacing: Tokens.spacing.extraLargeIncreased
 
-                StyledText {
-                    text: Tr.tr("Battery").toUpperCase()
-                    font: Tokens.font.label.builders.small.weight(Font.Medium).letterSpacing(1).build()
-                    color: Colours.palette.m3onSurfaceVariant
-                }
-
-                BatteryRow {
-                    Layout.fillWidth: true
-                    visible: root.pods.isHeadset
-                    label: Tr.tr("Headphones")
+                PodCard {
+                    visible: root.pods.isHeadset && root.pods.headsetBattery.available
+                    source: Qt.resolvedUrl(`assets/${root.podIcon}`)
                     level: root.pods.headsetBattery.level
                     charging: root.pods.headsetBattery.charging
                 }
 
-                BatteryRow {
-                    Layout.fillWidth: true
-                    visible: !root.pods.isHeadset
-                    label: Tr.tr("Left")
+                PodCard {
+                    visible: !root.pods.isHeadset && root.pods.leftPod.available
+                    source: Qt.resolvedUrl(`assets/${root.podIcon}`)
                     level: root.pods.leftPod.level
                     charging: root.pods.leftPod.charging
                     inEar: root.pods.leftPod.inEar
+                    indicator: "L"
                 }
 
-                BatteryRow {
-                    Layout.fillWidth: true
-                    visible: !root.pods.isHeadset
-                    label: Tr.tr("Right")
+                PodCard {
+                    visible: !root.pods.isHeadset && root.pods.rightPod.available
+                    source: Qt.resolvedUrl(`assets/${root.podIcon}`)
                     level: root.pods.rightPod.level
                     charging: root.pods.rightPod.charging
                     inEar: root.pods.rightPod.inEar
+                    indicator: "R"
+                    mirrored: true
                 }
 
-                BatteryRow {
-                    Layout.fillWidth: true
-                    visible: !root.pods.isHeadset
-                    label: Tr.tr("Case")
+                PodCard {
+                    visible: !root.pods.isHeadset && root.pods.caseBattery.available
+                    source: Qt.resolvedUrl(`assets/${root.caseIcon}`)
                     level: root.pods.caseBattery.level
                     charging: root.pods.caseBattery.charging
-                    meta: Model.lidText(root.pods.lidState)
                 }
             }
         }
 
-        StyledRect {
+        StyledText {
+            Layout.fillWidth: true
             Layout.leftMargin: Tokens.padding.large
             Layout.rightMargin: Tokens.padding.large
+            visible: root.batteryVisible && !root.anyBattery
+            horizontalAlignment: Text.AlignHCenter
+            text: Tr.tr("Waiting for battery info")
+            color: Colours.palette.m3outline
+            font: Tokens.font.body.small
+        }
+
+        ColumnLayout {
             Layout.fillWidth: true
+            Layout.leftMargin: Tokens.padding.large
+            Layout.rightMargin: Tokens.padding.large
             visible: root.modesVisible
-            implicitHeight: modeColumn.implicitHeight + Tokens.padding.large * 2
-            radius: Tokens.rounding.extraLarge
-            color: Colours.layer(Colours.palette.m3surfaceContainer, 2)
+            spacing: Tokens.spacing.small
 
-            ColumnLayout {
-                id: modeColumn
+            StyledText {
+                text: Tr.tr("Noise control").toUpperCase()
+                color: Colours.palette.m3onSurfaceVariant
+                font: Tokens.font.label.builders.small.weight(Font.Medium).letterSpacing(1).build()
+            }
 
-                anchors.fill: parent
-                anchors.margins: Tokens.padding.large
-                spacing: Tokens.spacing.small
-
-                StyledText {
-                    text: Tr.tr("Listening mode").toUpperCase()
-                    font: Tokens.font.label.builders.small.weight(Font.Medium).letterSpacing(1).build()
-                    color: Colours.palette.m3onSurfaceVariant
-                }
-
-                Repeater {
-                    model: root.modes
-
-                    ModeRow {
-                        required property var modelData
-
-                        Layout.fillWidth: true
-                        mode: modelData
-                    }
-                }
+            StyledRect {
+                Layout.fillWidth: true
+                implicitHeight: modeRow.implicitHeight + Tokens.padding.extraSmall * 2
+                radius: Tokens.rounding.full
+                color: Colours.layer(Colours.palette.m3surfaceContainer, 2)
 
                 RowLayout {
+                    id: modeRow
+
+                    anchors.fill: parent
+                    anchors.margins: Tokens.padding.extraSmall
+                    spacing: Tokens.spacing.extraSmall
+
+                    Repeater {
+                        model: root.modes
+
+                        delegate: ModeButton {
+                            required property var modelData
+
+                            Layout.fillWidth: true
+                            mode: modelData
+                        }
+                    }
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.topMargin: Tokens.spacing.small
+                visible: root.adaptiveVisible
+                spacing: Tokens.spacing.medium
+
+                StyledText {
+                    text: Tr.tr("Noise level")
+                    color: Colours.palette.m3onSurfaceVariant
+                    font: Tokens.font.body.small
+                }
+
+                StyledSlider {
                     Layout.fillWidth: true
-                    Layout.topMargin: Tokens.spacing.small
-                    visible: root.adaptiveVisible
-                    spacing: Tokens.spacing.medium
+                    from: 0
+                    to: 100
+                    stepSize: root.adaptiveStepPercent
+                    value: root.pods.adaptiveNoiseLevel
+                    onMoved: root.pods.setAdaptiveNoiseLevel(value)
+                }
 
-                    StyledText {
-                        text: Tr.tr("Noise level")
-                        font: Tokens.font.body.small
-                        color: Colours.palette.m3onSurfaceVariant
-                    }
-
-                    StyledSlider {
-                        Layout.fillWidth: true
-                        from: 0
-                        to: 100
-                        stepSize: root.adaptiveStepPercent
-                        value: root.pods.adaptiveNoiseLevel
-                        onMoved: root.pods.setAdaptiveNoiseLevel(value)
-                    }
-
-                    StyledText {
-                        Layout.preferredWidth: Tokens.padding.extraLargeIncreased
-                        horizontalAlignment: Text.AlignRight
-                        text: `${root.pods.adaptiveNoiseLevel}%`
-                        font: Tokens.font.label.small
-                        color: Colours.palette.m3onSurface
-                    }
+                StyledText {
+                    Layout.preferredWidth: Tokens.padding.extraLargeIncreased
+                    horizontalAlignment: Text.AlignRight
+                    text: `${root.pods.adaptiveNoiseLevel}%`
+                    color: Colours.palette.m3onSurface
+                    font: Tokens.font.label.small
                 }
             }
         }
 
         StyledRect {
+            Layout.fillWidth: true
             Layout.leftMargin: Tokens.padding.large
             Layout.rightMargin: Tokens.padding.large
-            Layout.fillWidth: true
-            visible: root.caVisible || root.oneBudVisible || root.pods.hasAirPods
+            Layout.bottomMargin: Tokens.padding.large
+            visible: root.caVisible || root.oneBudVisible
             implicitHeight: optionColumn.implicitHeight + Tokens.padding.large * 2
             radius: Tokens.rounding.extraLarge
             color: Colours.layer(Colours.palette.m3surfaceContainer, 2)
@@ -228,12 +208,6 @@ Item {
                 anchors.fill: parent
                 anchors.margins: Tokens.padding.large
                 spacing: Tokens.spacing.medium
-
-                StyledText {
-                    text: Tr.tr("Options").toUpperCase()
-                    font: Tokens.font.label.builders.small.weight(Font.Medium).letterSpacing(1).build()
-                    color: Colours.palette.m3onSurfaceVariant
-                }
 
                 ToggleRow {
                     Layout.fillWidth: true
@@ -253,43 +227,13 @@ Item {
                     onToggled: root.pods.setOneBudANC(!root.pods.oneBudANC)
                 }
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    visible: root.pods.hasAirPods
-                    spacing: Tokens.spacing.medium
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 0
-
-                        StyledText {
-                            text: Tr.tr("Ear detection")
-                            font: Tokens.font.body.medium
-                            color: Colours.palette.m3onSurface
-                        }
-
-                        StyledText {
-                            text: Model.earDetectionName(root.pods.earDetectionBehavior)
-                            font: Tokens.font.body.small
-                            color: Colours.palette.m3onSurfaceVariant
-                        }
-                    }
-
-                    IconButton {
-                        isRound: true
-                        type: IconButton.Tonal
-                        icon: "swap_horiz"
-                        onClicked: root.pods.cycleEarDetection()
-                    }
-                }
             }
         }
 
         StyledText {
+            Layout.fillWidth: true
             Layout.leftMargin: Tokens.padding.large
             Layout.rightMargin: Tokens.padding.large
-            Layout.fillWidth: true
-            Layout.topMargin: Tokens.spacing.small
             Layout.bottomMargin: Tokens.padding.large
             visible: root.guidanceVisible
             horizontalAlignment: Text.AlignHCenter
@@ -302,7 +246,7 @@ Item {
         }
     }
 
-    function heroTitle() {
+    function title() {
         if (root.pods.modelName !== "")
             return root.pods.modelName;
         if (root.pods.deviceName !== "")
@@ -310,114 +254,48 @@ Item {
         return "AirPods";
     }
 
-    function heroMeta() {
-        if (root.pods.hasAirPods)
-            return root.pods.connected ? Tr.tr("Connected") : Tr.tr("Not connected");
-        if (root.pods.schemaUnsupported)
-            return Tr.tr("Unsupported status schema");
-        if (root.pods.daemonReachable)
-            return Tr.tr("Not connected");
-        return Tr.tr("The AirPods daemon is not running");
+    function errorText() {
+        if (!root.ready)
+            return "";
+        if (root.pods.actionStatus !== "")
+            return root.pods.actionStatus;
+        if (root.pods.lastError !== "" && root.pods.daemonReachable)
+            return root.pods.lastError;
+        return "";
     }
 
-    component BatteryRow: RowLayout {
-        id: batteryRow
-
-        property string label: ""
-        property int level: Model.LEVEL_UNKNOWN
-        property bool charging: false
-        property bool inEar: false
-        property string meta: ""
-
-        readonly property string metaText: meta !== "" ? meta : Model.podMeta({ charging: batteryRow.charging, inEar: batteryRow.inEar })
-        readonly property bool low: level !== Model.LEVEL_UNKNOWN && level <= root.lowBatteryPercent && !charging
-
-        spacing: Tokens.spacing.medium
-
-        StyledText {
-            Layout.preferredWidth: Tokens.sizes.dashboard.dateTimeWidth * 0.9
-            text: batteryRow.label
-            font: Tokens.font.body.small
-            color: Colours.palette.m3onSurfaceVariant
-            elide: Text.ElideRight
-        }
-
-        StyledRect {
-            Layout.fillWidth: true
-            Layout.alignment: Qt.AlignVCenter
-            implicitHeight: Tokens.padding.extraSmall + 2
-            radius: Tokens.rounding.full
-            color: Colours.layer(Colours.palette.m3surfaceContainerHighest, 2)
-
-            StyledRect {
-                width: parent.width * Model.levelFraction(batteryRow.level)
-                height: parent.height
-                radius: parent.radius
-                color: batteryRow.low ? Colours.palette.m3error : Colours.palette.m3primary
-
-                Behavior on width {
-                    Anim {}
-                }
-            }
-        }
-
-        StyledText {
-            Layout.preferredWidth: Tokens.padding.extraLargeIncreased
-            horizontalAlignment: Text.AlignRight
-            text: Model.levelText(batteryRow.level)
-            font: Tokens.font.label.builders.small.weight(Font.Medium).build()
-            color: batteryRow.low ? Colours.palette.m3error : Colours.palette.m3onSurface
-        }
-
-        StyledText {
-            Layout.preferredWidth: Tokens.sizes.dashboard.dateTimeWidth * 0.9
-            text: batteryRow.metaText
-            font: Tokens.font.label.small
-            color: Colours.palette.m3outline
-            elide: Text.ElideRight
-        }
-    }
-
-    component ModeRow: StyledRect {
-        id: modeRow
+    component ModeButton: StyledRect {
+        id: modeButton
 
         property int mode: 0
 
         readonly property bool selected: root.pods.noiseMode === mode
 
         implicitHeight: modeLabel.implicitHeight + Tokens.padding.small * 2
-        radius: Tokens.rounding.large
-        color: selected ? Qt.alpha(Colours.palette.m3primary, 0.16) : "transparent"
+        radius: Tokens.rounding.full
+        color: selected ? Colours.palette.m3primary : "transparent"
+
+        Behavior on color {
+            CAnim {}
+        }
 
         StateLayer {
             anchors.fill: parent
-            color: Colours.palette.m3primary
-            radius: modeRow.radius
-            onClicked: root.pods.setNoiseMode(modeRow.mode)
+            color: modeButton.selected ? "transparent" : Colours.palette.m3onSurface
+            radius: modeButton.radius
+            onClicked: root.pods.setNoiseMode(modeButton.mode)
         }
 
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: Tokens.padding.medium
-            anchors.rightMargin: Tokens.padding.medium
-            spacing: Tokens.spacing.small
+        StyledText {
+            id: modeLabel
 
-            StyledText {
-                id: modeLabel
-
-                Layout.fillWidth: true
-                text: Model.noiseModeName(modeRow.mode)
-                font: Tokens.font.body.medium
-                color: modeRow.selected ? Colours.palette.m3primary : Colours.palette.m3onSurface
-                elide: Text.ElideRight
-            }
-
-            MaterialIcon {
-                visible: modeRow.selected
-                text: "check"
-                color: Colours.palette.m3primary
-                fontStyle: Tokens.font.icon.small
-            }
+            anchors.centerIn: parent
+            width: parent.width - Tokens.padding.small * 2
+            horizontalAlignment: Text.AlignHCenter
+            text: Model.noiseModeName(modeButton.mode)
+            color: modeButton.selected ? Colours.palette.m3onPrimary : Colours.palette.m3onSurfaceVariant
+            font: Tokens.font.label.builders.medium.weight(modeButton.selected ? Font.Medium : Font.Normal).build()
+            elide: Text.ElideRight
         }
     }
 
@@ -439,16 +317,16 @@ Item {
             StyledText {
                 Layout.fillWidth: true
                 text: toggleRow.label
-                font: Tokens.font.body.medium
                 color: Colours.palette.m3onSurface
+                font: Tokens.font.body.medium
                 elide: Text.ElideRight
             }
 
             StyledText {
                 Layout.fillWidth: true
                 text: toggleRow.caption
-                font: Tokens.font.body.small
                 color: Colours.palette.m3onSurfaceVariant
+                font: Tokens.font.body.small
                 elide: Text.ElideRight
             }
         }

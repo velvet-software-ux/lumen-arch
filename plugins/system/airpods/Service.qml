@@ -12,6 +12,8 @@ Item {
   property bool connected: false
   property string deviceName: ""
   property string modelName: ""
+  property string podIcon: ""
+  property string caseIcon: ""
   property bool isProSeries: false
   property bool isHeadset: false
   property bool supportsNoiseOff: true
@@ -98,6 +100,8 @@ Item {
     connected = status.connected
     deviceName = status.deviceName
     modelName = status.modelName
+    podIcon = status.podIcon
+    caseIcon = status.caseIcon
     isProSeries = status.isProSeries
     isHeadset = status.isHeadset
     supportsNoiseOff = status.supportsNoiseOff

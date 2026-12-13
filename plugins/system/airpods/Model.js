@@ -33,7 +33,7 @@ var MAX_ERROR_CHARS = 140
 var ELIDED_ERROR_CHARS = 137
 
 function defaultPod() {
-  return { level: LEVEL_UNKNOWN, charging: false, inEar: false }
+  return { available: false, level: LEVEL_UNKNOWN, charging: false, inEar: false }
 }
 
 // Full shape on every path, so the panel never reads undefined off a parse failure.
@@ -46,6 +46,8 @@ function defaultStatus() {
     connected: false,
     deviceName: "",
     modelName: "",
+    podIcon: "",
+    caseIcon: "",
     isProSeries: false,
     isHeadset: false,
     supportsNoiseOff: true,
@@ -61,8 +63,8 @@ function defaultStatus() {
     lidState: LID_UNKNOWN,
     left: defaultPod(),
     right: defaultPod(),
-    caseBattery: { level: LEVEL_UNKNOWN, charging: false },
-    headset: { level: LEVEL_UNKNOWN, charging: false }
+    caseBattery: { available: false, level: LEVEL_UNKNOWN, charging: false },
+    headset: { available: false, level: LEVEL_UNKNOWN, charging: false }
   }
 }
 
@@ -81,6 +83,7 @@ function podFrom(raw) {
   if (!raw || typeof raw !== "object") return pod
   // available:false means the daemon has stopped hearing from this pod, so its charging and in_ear are stale too.
   if (raw.available !== true) return pod
+  pod.available = true
   pod.level = intOr(raw.level, LEVEL_UNKNOWN)
   pod.charging = raw.charging === true
   pod.inEar = raw.in_ear === true
@@ -135,6 +138,8 @@ function parseStatus(raw) {
   status.connected = parsed.connected === true
   status.deviceName = String(parsed.device_name || "")
   status.modelName = String(parsed.model_name || "")
+  status.podIcon = String(parsed.pod_icon || "")
+  status.caseIcon = String(parsed.case_icon || "")
   status.isProSeries = parsed.is_pro_series === true
   // Older daemons send neither key, so this stays false and the pod rows keep drawing.
   status.isHeadset = parsed.is_headset === true
@@ -154,9 +159,9 @@ function parseStatus(raw) {
   status.left = podFrom(parsed.left)
   status.right = podFrom(parsed.right)
   var caseRaw = podFrom(parsed["case"])
-  status.caseBattery = { level: caseRaw.level, charging: caseRaw.charging }
+  status.caseBattery = { available: caseRaw.available, level: caseRaw.level, charging: caseRaw.charging }
   var headsetRaw = podFrom(parsed.headset)
-  status.headset = { level: headsetRaw.level, charging: headsetRaw.charging }
+  status.headset = { available: headsetRaw.available, level: headsetRaw.level, charging: headsetRaw.charging }
   return status
 }
 
@@ -238,10 +243,12 @@ function emptyService() {
   status.schemaUnsupported = false
   status.actionStatus = ""
   status.busy = false
+  status.podIcon = ""
+  status.caseIcon = ""
   status.leftPod = defaultPod()
   status.rightPod = defaultPod()
-  status.caseBattery = { level: LEVEL_UNKNOWN, charging: false }
-  status.headsetBattery = { level: LEVEL_UNKNOWN, charging: false }
+  status.caseBattery = { available: false, level: LEVEL_UNKNOWN, charging: false }
+  status.headsetBattery = { available: false, level: LEVEL_UNKNOWN, charging: false }
   status.availableModes = function () { return [] }
   status.refresh = function () {}
   status.setNoiseMode = function () {}

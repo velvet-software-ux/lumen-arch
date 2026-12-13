@@ -1,2 +1,3 @@
 module lumen.airpods
 AirPodsIcon 1.0 AirPodsIcon.qml
+PodCard 1.0 PodCard.qml

@@ -1880,6 +1880,9 @@ public:
         // map, model_name will be empty but model_number stays
         // populated so the user can file the missing variant.
         status.insert("model_number", d ? d->modelNumber() : QString());
+        // The product outline to draw, so a client never has to map models itself.
+        status.insert("pod_icon", d ? d->podIcon() : QString());
+        status.insert("case_icon", d ? d->caseIcon() : QString());
         // 0 = PauseWhenOneRemoved, 1 = PauseWhenBothRemoved,
         // 2 = Disabled (matches MediaController::EarDetectionBehavior).
         status.insert("ear_detection_behavior", earDetectionBehavior());
