@@ -4,6 +4,7 @@ set -euo pipefail
 
 ROOT=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
 . "$ROOT/install/lib/common.sh"
+. "$ROOT/install/lib/packages.sh"
 
 HYPR_DIR="$LUMEN_CONFIG_HOME/hypr"
 HYPRLAND_LUA="$HYPR_DIR/hyprland.lua"
@@ -64,17 +65,118 @@ missing_packages() {
     for pkg in "$@"; do
         pacman -Qq "$pkg" >/dev/null 2>&1 || missing+=("$pkg")
     done
-    printf '%s\n' "${missing[@]:-}"
+    if (( ${#missing[@]} )); then
+        printf '%s\n' "${missing[@]}"
+    fi
+    return 0
+}
+
+aur_helper() {
+    command -v paru 2>/dev/null || command -v yay 2>/dev/null || true
+}
+
+install_repo_packages() {
+    local missing
+    missing=$(missing_packages "$@")
+    [[ -n $missing ]] || return 0
+
+    lumen_step "Ставлю пакеты из репозиториев"
+    lumen_log "$missing"
+    # shellcheck disable=SC2086
+    lumen_run sudo pacman -S --needed --noconfirm $missing
+}
+
+install_build_tools() {
+    local missing=() cmd
+    for cmd in "${LUMEN_BUILD_COMMANDS[@]}"; do
+        command -v "$cmd" >/dev/null 2>&1 || missing+=("$cmd")
+    done
+    (( ${#missing[@]} )) || return 0
+
+    lumen_step "Ставлю инструменты сборки"
+    lumen_log "не хватает: ${missing[*]}"
+    lumen_run sudo pacman -S --needed --noconfirm base-devel
+}
+
+install_aur_packages() {
+    local missing
+    missing=$(missing_packages "$@")
+    [[ -n $missing ]] || return 0
+
+    local helper
+    helper=$(aur_helper)
+
+    if [[ -n $helper ]]; then
+        lumen_step "Ставлю пакеты из AUR через $(basename "$helper")"
+        lumen_log "$missing"
+        # shellcheck disable=SC2086
+        if lumen_run "$helper" -S --needed --noconfirm $missing; then
+            return 0
+        fi
+        lumen_warn "AUR-хелпер не справился, пробую собрать вручную"
+    fi
+
+    lumen_step "Собираю пакеты из AUR вручную"
+    local tmp pkg
+    tmp=$(mktemp -d)
+    for pkg in $missing; do
+        lumen_log "собираю $pkg"
+        if ((LUMEN_DRY_RUN)); then
+            lumen_log "[dry] git clone https://aur.archlinux.org/$pkg.git"
+            continue
+        fi
+
+        if ! git clone --depth 1 "https://aur.archlinux.org/$pkg.git" "$tmp/$pkg" >/dev/null 2>&1; then
+            lumen_warn "не удалось скачать $pkg"
+            rm -rf "$tmp"
+            return 1
+        fi
+
+        if ! (cd "$tmp/$pkg" && makepkg -si --noconfirm >/dev/null 2>&1); then
+            lumen_warn "не удалось собрать $pkg"
+            rm -rf "$tmp"
+            return 1
+        fi
+    done
+    rm -rf "$tmp"
+    return 0
+}
+
+install_quickshell() {
+    if quickshell --version >/dev/null 2>&1; then
+        lumen_log "quickshell уже установлен"
+        return 0
+    fi
+
+    lumen_step "Ставлю quickshell"
+    if lumen_run sudo pacman -S --needed --noconfirm quickshell; then
+        return 0
+    fi
+
+    lumen_warn "quickshell нет в репозиториях, пробую AUR"
+    install_aur_packages quickshell-git || lumen_die "не удалось поставить quickshell"
+}
+
+verify_dependencies() {
+    local missing=() cmd
+    for cmd in "${LUMEN_REQUIRED_COMMANDS[@]}"; do
+        command -v "$cmd" >/dev/null 2>&1 || missing+=("$cmd")
+    done
+
+    if (( ${#missing[@]} == 0 )); then
+        lumen_log "все зависимости на месте"
+        return 0
+    fi
+
+    lumen_warn "не хватает команд: ${missing[*]}"
+    return 1
 }
 
 install_packages() {
-    local missing
-    missing=$(missing_packages "$@" | grep -v '^$' || true)
-    [[ -n $missing ]] || return 0
-
-    lumen_step "Устанавливаю пакеты"
-    lumen_log "$missing"
-    lumen_run sudo pacman -S --needed --noconfirm $missing
+    install_build_tools
+    install_repo_packages "${LUMEN_REPO_PACKAGES[@]}"
+    install_quickshell
+    install_aur_packages "${LUMEN_AUR_PACKAGES[@]}"
 }
 
 install_shell_files() {
@@ -260,9 +362,7 @@ do_install() {
     lumen_log "платформа: $platform"
 
     if ((!SKIP_PACKAGES)) && [[ $platform != other ]]; then
-        install_packages quickshell-git libcava lm_sensors aubio libpipewire \
-            power-profiles-daemon networkmanager ttf-material-symbols-variable \
-            ttf-rubik-vf ttf-cascadia-code-nerd brightnessctl ddcutil
+        install_packages || lumen_warn "часть зависимостей не установилась"
     fi
 
     install_shell_files
@@ -276,6 +376,8 @@ do_install() {
 
     configure_hyprland_look
     setup_builtin_plugins
+
+    verify_dependencies || lumen_warn "оболочка может работать неполноценно"
 
     if ((SKIP_START)); then
         lumen_log "конфигурация готова, запуск пропущен"
