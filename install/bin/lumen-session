@@ -3,16 +3,41 @@
 set -u
 
 self=$(readlink -f "${BASH_SOURCE[0]}")
-libdir=$(dirname "$(dirname "$self")")/lib
+bindir=$(dirname "$self")
+libdir=""
+for candidate in "$bindir/../lib/lumen" "$bindir/.." "$bindir/../install/lib"; do
+    if [[ -r $candidate/shells.sh ]]; then
+        libdir=$candidate
+        break
+    fi
+done
+[[ -n $libdir ]] || { printf 'lumen: library files not found\n' >&2; exit 1; }
 . "$libdir/shells.sh"
 
 LUMEN_CONFIG="${LUMEN_CONFIG:-lumen}"
+
+lumen_qml_path() {
+    local link="$HOME/.config/quickshell/$LUMEN_CONFIG"
+
+    if [[ -L $link ]]; then
+        local target build
+        target=$(readlink -f "$link")
+        build="$target/build/qml"
+        [[ -d $build ]] && printf '%s\n' "$build"
+    fi
+}
 
 start_lumen() {
     lumen_stop_pids $(lumen_omarchy_pids)
 
     if lumen_pids 'quickshell/(lumen|default)/shell[.]qml$' | grep -q .; then
         return 0
+    fi
+
+    local qml_path
+    qml_path=$(lumen_qml_path)
+    if [[ -n $qml_path ]]; then
+        export QML_IMPORT_PATH="${qml_path}${QML_IMPORT_PATH:+:$QML_IMPORT_PATH}"
     fi
 
     if command -v lumen >/dev/null 2>&1; then

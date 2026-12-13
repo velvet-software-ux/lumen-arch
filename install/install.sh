@@ -103,8 +103,13 @@ install_scripts() {
     lumen_ensure_dir "$LUMEN_BIN_DIR"
 
     local file
-    for file in lumen-session lumen-toggle lumen-guard; do
+    for file in lumen lumen-session lumen-toggle lumen-guard; do
         lumen_run install -m755 "$ROOT/install/bin/$file" "$LUMEN_BIN_DIR/$file"
+    done
+
+    lumen_ensure_dir "$HOME/.local/lib/lumen"
+    for file in common.sh shells.sh; do
+        lumen_run install -m644 "$ROOT/install/lib/$file" "$HOME/.local/lib/lumen/$file"
     done
 
     lumen_ensure_dir "$LUMEN_STATE_DIR"

@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+
+set -u
+
+CONFIG="${LUMEN_CONFIG:-lumen}"
+QS=(quickshell -c "$CONFIG")
+
+usage() {
+    cat <<'EOF'
+lumen
+
+  lumen shell [--daemon] [--log] [--kill] [--restart]
+  lumen shell ipc show
+  lumen shell drawers toggle <name>
+  lumen shell drawers list
+  lumen shell nexus open
+  lumen toggle
+  lumen status
+EOF
+}
+
+shell_cmd() {
+    case "${1:-}" in
+        ""|--daemon|-d)
+            exec "${QS[@]}" -n -d
+            ;;
+        --log)
+            exec "${QS[@]}" -n
+            ;;
+        --kill)
+            pkill -f "quickshell -c $CONFIG" 2>/dev/null
+            pkill -f "quickshell -n -c $CONFIG" 2>/dev/null
+            ;;
+        --restart)
+            pkill -f "quickshell -n -c $CONFIG" 2>/dev/null
+            sleep 0.4
+            setsid "${QS[@]}" -n -d >/dev/null 2>&1
+            ;;
+        ipc)
+            shift
+            exec "${QS[@]}" ipc "$@"
+            ;;
+        drawers)
+            shift
+            exec "${QS[@]}" ipc call drawers "$@"
+            ;;
+        nexus)
+            shift
+            exec "${QS[@]}" ipc call nexus "$@"
+            ;;
+        *)
+            exec "${QS[@]}" "$@"
+            ;;
+    esac
+}
+
+case "${1:-}" in
+    ""|-h|--help)
+        usage
+        ;;
+    shell)
+        shift
+        shell_cmd "$@"
+        ;;
+    toggle)
+        exec "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/lumen-toggle"
+        ;;
+    status)
+        exec "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/lumen-session" status
+        ;;
+    *)
+        if command -v caelestia >/dev/null 2>&1; then
+            exec caelestia "$@"
+        fi
+        printf 'lumen: unknown command %s\n' "$1" >&2
+        exit 1
+        ;;
+esac

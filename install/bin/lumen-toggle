@@ -3,7 +3,15 @@
 set -u
 
 self=$(readlink -f "${BASH_SOURCE[0]}")
-libdir=$(dirname "$(dirname "$self")")/lib
+bindir=$(dirname "$self")
+libdir=""
+for candidate in "$bindir/../lib/lumen" "$bindir/.." "$bindir/../install/lib"; do
+    if [[ -r $candidate/shells.sh ]]; then
+        libdir=$candidate
+        break
+    fi
+done
+[[ -n $libdir ]] || { printf 'lumen: library files not found\n' >&2; exit 1; }
 . "$libdir/shells.sh"
 
 session=$(dirname "$self")/lumen-session
