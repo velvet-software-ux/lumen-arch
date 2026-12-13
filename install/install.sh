@@ -95,6 +95,7 @@ install_shell_files() {
         lumen_run sudo cp -a "$ROOT/$dir" "$INSTALL_DIR/$dir"
     done
     lumen_run sudo install -m644 "$ROOT/shell.qml" "$INSTALL_DIR/shell.qml"
+    lumen_run sudo install -m644 "$ROOT/VERSION" "$INSTALL_DIR/VERSION"
     lumen_run sudo install -m644 "$ROOT/LICENSE" "$INSTALL_DIR/LICENSE"
 }
 
@@ -103,7 +104,7 @@ install_scripts() {
     lumen_ensure_dir "$LUMEN_BIN_DIR"
 
     local file
-    for file in lumen lumen-plugin lumen-plugin-setup lumen-session lumen-toggle lumen-guard; do
+    for file in lumen lumen-plugin lumen-plugin-setup lumen-update lumen-session lumen-toggle lumen-guard; do
         lumen_run install -m755 "$ROOT/install/bin/$file" "$LUMEN_BIN_DIR/$file"
     done
 
@@ -113,6 +114,7 @@ install_scripts() {
     done
 
     lumen_ensure_dir "$LUMEN_STATE_DIR"
+    printf '%s\n' "$ROOT" > "$LUMEN_STATE_DIR/source"
     if [[ ! -f $LUMEN_MODE_FILE ]]; then
         printf 'lumen\n' > "$LUMEN_MODE_FILE"
     fi
@@ -303,7 +305,7 @@ do_uninstall() {
     lumen_run systemctl --user enable --now "$OWE_UNIT" >/dev/null 2>&1 || true
 
     lumen_step "Убираю файлы"
-    lumen_run rm -f "$LUMEN_BIN_DIR/lumen" "$LUMEN_BIN_DIR/lumen-plugin" "$LUMEN_BIN_DIR/lumen-plugin-setup" "$LUMEN_BIN_DIR/lumen-session" "$LUMEN_BIN_DIR/lumen-toggle" "$LUMEN_BIN_DIR/lumen-guard"
+    lumen_run rm -f "$LUMEN_BIN_DIR/lumen" "$LUMEN_BIN_DIR/lumen-plugin" "$LUMEN_BIN_DIR/lumen-plugin-setup" "$LUMEN_BIN_DIR/lumen-update" "$LUMEN_BIN_DIR/lumen-session" "$LUMEN_BIN_DIR/lumen-toggle" "$LUMEN_BIN_DIR/lumen-guard"
     lumen_run rm -rf "$LUMEN_CONFIG_HOME/quickshell/lumen"
 
     lumen_step "Возвращаю оболочку Omarchy"

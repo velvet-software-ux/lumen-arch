@@ -26,6 +26,8 @@ ShellRoot {
         value: root
     }
 
+    readonly property var updater: Updater
+
     FontLoader {}
     ServiceLoader {}
     PluginServicesLoader {}

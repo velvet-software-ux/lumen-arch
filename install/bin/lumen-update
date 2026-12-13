@@ -1,0 +1,196 @@
+#!/usr/bin/env bash
+
+set -uo pipefail
+
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/lumen"
+SOURCE_FILE="$STATE_DIR/source"
+CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/lumen"
+CHECK_FILE="$CACHE_DIR/update.json"
+REMOTE="${LUMEN_REMOTE:-origin}"
+BRANCH="${LUMEN_BRANCH:-master}"
+VERSION_FILE="VERSION"
+RAW_URL="${LUMEN_RAW_URL:-https://raw.githubusercontent.com/velvet-software-ux/lumen-arch/$BRANCH/$VERSION_FILE}"
+
+say() { printf '%s\n' "$*"; }
+step() { printf '\n== %s\n' "$*"; }
+warn() { printf '! %s\n' "$*" >&2; }
+die() { printf 'x %s\n' "$*" >&2; exit 1; }
+
+source_dir() {
+    local dir=""
+    [[ -r $SOURCE_FILE ]] && dir=$(head -1 "$SOURCE_FILE")
+
+    if [[ -z $dir || ! -f $dir/$VERSION_FILE ]]; then
+        local link="$CONFIG_HOME/quickshell/lumen"
+        if [[ -L $link ]]; then
+            dir=$(readlink -f "$link")
+        fi
+    fi
+
+    if [[ -z $dir || ! -f $dir/$VERSION_FILE ]]; then
+        if [[ -f /etc/xdg/quickshell/lumen/$VERSION_FILE ]]; then
+            dir="/etc/xdg/quickshell/lumen"
+        fi
+    fi
+
+    if [[ -z $dir || ! -f $dir/$VERSION_FILE ]]; then
+        return 1
+    fi
+
+    printf '%s\n' "$dir"
+}
+
+local_version() {
+    local dir=$1
+    head -1 "$dir/$VERSION_FILE" 2>/dev/null | tr -d '[:space:]'
+}
+
+remote_version() {
+    curl -fsSL --max-time 12 "$RAW_URL" 2>/dev/null | head -1 | tr -d '[:space:]'
+}
+
+version_gt() {
+    local left=$1 right=$2
+    [[ $left == "$right" ]] && return 1
+    [[ $(printf '%s\n%s\n' "$left" "$right" | sort -V | tail -1) == "$left" ]]
+}
+
+json_escape() {
+    printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g'
+}
+
+write_result() {
+    local installed=$1 latest=$2 available=$3 message=$4
+    mkdir -p "$CACHE_DIR"
+    cat > "$CHECK_FILE" <<EOF
+{
+    "installed": "$(json_escape "$installed")",
+    "latest": "$(json_escape "$latest")",
+    "available": $available,
+    "message": "$(json_escape "$message")",
+    "checked": $(date +%s)
+}
+EOF
+}
+
+cmd_check() {
+    local dir installed="" latest
+    dir=$(source_dir) || dir=""
+    [[ -n $dir ]] && installed=$(local_version "$dir")
+
+    latest=$(remote_version)
+
+    if [[ -z $latest ]]; then
+        write_result "$installed" "" false "нет связи с GitHub"
+        say "нет связи с GitHub"
+        return 1
+    fi
+
+    if [[ -z $installed ]]; then
+        write_result "" "$latest" false "установленная версия неизвестна"
+        say "установленная версия неизвестна, на GitHub $latest"
+        return 1
+    fi
+
+    local available=false message="версия актуальна"
+    if version_gt "$latest" "$installed"; then
+        available=true
+        message="доступно обновление"
+    fi
+
+    write_result "$installed" "$latest" "$available" "$message"
+
+    say "установлено: $installed"
+    say "на GitHub:   $latest"
+    say "$message"
+}
+
+cmd_apply() {
+    local dir
+    dir=$(source_dir) || die "источник обновлений не найден"
+
+    step "Обновляю исходники"
+    git -C "$dir" fetch --quiet "$REMOTE" "$BRANCH" || die "не удалось получить обновления"
+
+    local before after
+    before=$(local_version "$dir")
+    git -C "$dir" reset --hard --quiet "$REMOTE/$BRANCH" || die "не удалось обновить рабочую копию"
+    after=$(local_version "$dir")
+
+    if [[ $before == "$after" ]]; then
+        say "уже последняя версия ($after)"
+        write_result "$after" "$after" false "версия актуальна"
+        return 0
+    fi
+
+    say "$before → $after"
+
+    step "Собираю оболочку"
+    local build_dir="$dir/build"
+    cmake -S "$dir" -B "$build_dir" -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+        -DCMAKE_INSTALL_PREFIX=/ -DVERSION="$after" \
+        -DGIT_REVISION="$(git -C "$dir" rev-parse --short HEAD)" -DDISTRIBUTOR=git >/dev/null \
+        || die "не удалось настроить сборку"
+    cmake --build "$build_dir" -j"$(nproc)" >/dev/null || die "сборка не удалась"
+
+    step "Обновляю встроенные плагины"
+    local plugin_dir="$CONFIG_HOME/quickshell/lumen/plugins/system"
+    if [[ -d $plugin_dir ]]; then
+        local manifest id
+        while IFS= read -r manifest; do
+            id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("id",""))' "$manifest" 2>/dev/null)
+            [[ -n $id ]] || continue
+            "$HOME/.local/bin/lumen-plugin" setup "$id" >/dev/null 2>&1 || warn "плагин $id не обновился"
+        done < <(find "$plugin_dir" -mindepth 2 -maxdepth 3 -name manifest.json -type f 2>/dev/null)
+    fi
+
+    write_result "$after" "$after" false "версия актуальна"
+
+    step "Перезапускаю оболочку"
+    if command -v lumen >/dev/null 2>&1; then
+        lumen shell --restart >/dev/null 2>&1 || warn "оболочка не перезапустилась"
+    fi
+
+    say "Готово, версия $after"
+}
+
+cmd_status() {
+    if [[ -r $CHECK_FILE ]]; then
+        cat "$CHECK_FILE"
+        return 0
+    fi
+
+    local dir installed=""
+    dir=$(source_dir) || dir=""
+    [[ -n $dir ]] && installed=$(local_version "$dir")
+    printf '{"installed": "%s", "latest": "", "available": false, "message": "ещё не проверялось", "checked": 0}\n' "$installed"
+}
+
+cmd_version() {
+    local dir installed
+    dir=$(source_dir) || die "источник обновлений не найден"
+    installed=$(local_version "$dir")
+    printf 'версия:   %s\n' "$installed"
+    printf 'источник: %s\n' "$dir"
+}
+
+usage() {
+    cat <<EOF
+lumen update
+
+  lumen update check     проверить, вышла ли новая версия
+  lumen update apply     обновить и перезапустить оболочку
+  lumen update status    последний результат проверки в JSON
+  lumen update version   текущая версия
+EOF
+}
+
+case "${1:-}" in
+    check) cmd_check ;;
+    apply) cmd_apply ;;
+    status) cmd_status ;;
+    version) cmd_version ;;
+    -h|--help|"") usage ;;
+    *) die "неизвестная команда: $1" ;;
+esac

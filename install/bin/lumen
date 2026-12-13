@@ -15,6 +15,7 @@ lumen
   lumen shell drawers list
   lumen shell nexus open
   lumen plugin <команда>
+  lumen update <команда>
   lumen toggle
   lumen status
   lumen --version
@@ -106,6 +107,10 @@ case "${1:-}" in
     plugin)
         shift
         exec "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/lumen-plugin" "$@"
+        ;;
+    update)
+        shift
+        exec "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/lumen-update" "$@"
         ;;
     toggle)
         exec "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/lumen-toggle"
