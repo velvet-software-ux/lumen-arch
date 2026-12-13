@@ -13,11 +13,12 @@ Item {
     property string lastError: ""
 
     readonly property var value: data
+    readonly property string directory: root.path.replace(/\/[^\/]*$/, "")
+
+    property var data: ({})
 
     signal applied(var value)
     signal rejected(string reason)
-
-    property var data: ({})
 
     function deepMerge(base, patch) {
         if (patch === undefined || patch === null)
@@ -33,10 +34,10 @@ Item {
         for (const key in patch) {
             const b = base[key];
             const p = patch[key];
-            out[key] = (b !== undefined && typeof b === "object" && b !== null && !Array.isArray(b) && typeof p === "object" && p !== null && !Array.isArray(p))
-                ? deepMerge(b, p)
-                : p;
+            const mergeable = b !== undefined && typeof b === "object" && b !== null && !Array.isArray(b) && typeof p === "object" && p !== null && !Array.isArray(p);
+            out[key] = mergeable ? deepMerge(b, p) : p;
         }
+
         return out;
     }
 
@@ -53,7 +54,7 @@ Item {
 
         root.valid = true;
         root.lastError = "";
-        root.data = deepMerge(root.defaults, parsed);
+        root.data = root.deepMerge(root.defaults, parsed);
         root.loaded = true;
         root.applied(root.data);
         return true;
@@ -76,6 +77,20 @@ Item {
         view.reload();
     }
 
+    Process {
+        id: prepare
+
+        command: ["mkdir", "-p", root.directory]
+        running: false
+
+        onExited: {
+            if (root.path.length > 0)
+                view.reload();
+        }
+    }
+
+    Component.onCompleted: prepare.running = true
+
     FileView {
         id: view
 
@@ -87,12 +102,15 @@ Item {
 
         onLoaded: root.apply(view.text())
         onFileChanged: root.apply(view.text())
+
         onSaved: root.applied(root.data)
+
         onSaveFailed: error => {
             root.valid = false;
             root.lastError = FileViewError.toString(error);
             root.rejected(root.lastError);
         }
+
         onLoadFailed: error => {
             if (error === FileViewError.FileNotFound) {
                 root.apply("{}");
@@ -100,6 +118,7 @@ Item {
                     root.save(root.data);
                 return;
             }
+
             root.valid = false;
             root.lastError = FileViewError.toString(error);
             root.rejected(root.lastError);

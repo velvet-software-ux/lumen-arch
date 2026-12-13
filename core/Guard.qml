@@ -2,17 +2,20 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
-import Quickshell.Io
 import Lumen
 import qs.core
+import qs.utils
 
 Singleton {
     id: root
 
     property bool safeMode: false
     property bool reducedEffects: false
-    property bool degraded: safeMode || reducedEffects
     property bool bootstrapped: false
+    property bool bootHealthy: false
+
+    property int bootAttempts: 0
+    property int bootAttemptLimit: 3
 
     property int stallCount: 0
     property int stallThreshold: 3
@@ -21,7 +24,19 @@ Singleton {
     property var failures: ({})
     property int maxFailures: 3
 
-    readonly property var quarantined: Object.keys(failures).filter(id => failures[id] >= maxFailures)
+    readonly property var quarantined: Object.keys(root.failures).filter(id => root.failures[id] >= root.maxFailures)
+    readonly property bool degraded: root.safeMode || root.reducedEffects
+
+    signal quarantineChanged()
+
+    function persistState() {
+        store.save({
+            safeMode: root.safeMode,
+            reducedEffects: root.reducedEffects,
+            failures: root.failures,
+            bootAttempts: root.bootAttempts
+        });
+    }
 
     function notify(title, message, icon, type) {
         Toaster.toast(title, message, icon ?? "shield", type ?? Toast.Warning);
@@ -29,30 +44,36 @@ Singleton {
 
     function setSafeMode(enabled) {
         root.safeMode = enabled;
-        root.reducedEffects = enabled;
-        root.bootstrapped = true;
-        persist.save({ safeMode: enabled, reducedEffects: enabled });
+        if (enabled)
+            root.reducedEffects = true;
+        root.persistState();
     }
 
     function reportFailure(id, reason) {
-        const next = Object.assign({}, root.failures);
-        next[id] = (next[id] ?? 0) + 1;
-        root.failures = next;
-        persist.save({ safeMode: root.safeMode, reducedEffects: root.reducedEffects, failures: next });
+        if (id.length === 0)
+            return;
 
-        if (next[id] === root.maxFailures) {
+        const next = Object.assign({}, root.failures);
+        const count = (next[id] ?? 0) + 1;
+        next[id] = count;
+        root.failures = next;
+        root.persistState();
+
+        if (count === root.maxFailures) {
             root.notify("Widget disabled", `${id}: ${reason}`, "extension_off", Toast.Error);
-            root.quarantinedChanged();
+            root.quarantineChanged();
         }
     }
 
     function reportSuccess(id) {
         if (root.failures[id] === undefined)
             return;
+
         const next = Object.assign({}, root.failures);
         delete next[id];
         root.failures = next;
-        persist.save({ safeMode: root.safeMode, reducedEffects: root.reducedEffects, failures: next });
+        root.persistState();
+        root.quarantineChanged();
     }
 
     function allows(id) {
@@ -60,43 +81,65 @@ Singleton {
     }
 
     function reset(id) {
-        if (id === undefined) {
-            root.failures = ({});
-            persist.save({ safeMode: root.safeMode, reducedEffects: root.reducedEffects, failures: {} });
-            return;
-        }
         const next = Object.assign({}, root.failures);
-        delete next[id];
-        root.failures = next;
-        persist.save({ safeMode: root.safeMode, reducedEffects: root.reducedEffects, failures: next });
+        if (id === undefined)
+            root.failures = ({});
+        else
+            delete next[id], root.failures = next;
+
+        root.persistState();
+        root.quarantineChanged();
     }
 
-    function enforceBudget() {
-        const budget = root.safeMode ? 0 : root.reducedEffects ? 12 : 64;
-        return budget;
+    function budget() {
+        if (root.safeMode)
+            return 0;
+        if (root.reducedEffects)
+            return 12;
+        return 64;
     }
 
     onStallCountChanged: {
-        if (root.stallCount >= root.stallThreshold && !root.reducedEffects) {
-            root.reducedEffects = true;
-            persist.save({ safeMode: root.safeMode, reducedEffects: true, failures: root.failures });
-            root.notify("Performance guard", "Heavy effects disabled after frame stalls", "speed", Toast.Warning);
-        }
+        if (root.stallCount < root.stallThreshold || root.reducedEffects)
+            return;
+
+        root.reducedEffects = true;
+        root.persistState();
+        root.notify("Performance guard", "Heavy effects disabled after frame stalls", "speed", Toast.Warning);
     }
 
     JsonStore {
-        id: persist
+        id: store
 
         path: `${Paths.state}/guard.json`
-        defaults: ({ safeMode: false, reducedEffects: false, failures: ({}) })
+        defaults: ({ safeMode: false, reducedEffects: false, failures: ({}), bootAttempts: 0 })
 
         onApplied: value => {
             if (root.bootstrapped)
                 return;
-            root.safeMode = value.safeMode === true;
-            root.reducedEffects = value.reducedEffects === true;
+
             root.failures = value.failures ?? ({});
+            root.bootAttempts = Number(value.bootAttempts ?? 0) + 1;
+            root.safeMode = value.safeMode === true || root.bootAttempts >= root.bootAttemptLimit;
+            root.reducedEffects = value.reducedEffects === true || root.safeMode;
             root.bootstrapped = true;
+
+            if (root.bootAttempts >= root.bootAttemptLimit)
+                root.notify("Safe mode", "Shell restarted too often — plugins disabled", "shield", Toast.Error);
+
+            root.persistState();
+        }
+    }
+
+    Timer {
+        interval: 10000
+        running: root.bootstrapped && !root.bootHealthy
+        onTriggered: {
+            root.bootHealthy = true;
+            if (root.bootAttempts === 0)
+                return;
+            root.bootAttempts = 0;
+            root.persistState();
         }
     }
 
