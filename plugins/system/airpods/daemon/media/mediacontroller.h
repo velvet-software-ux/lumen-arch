@@ -63,7 +63,6 @@ private:
   void attemptA2dpActivation(const QString &macAddress, quint64 generation, int attempt, int unanswered = 0);
 
   QStringList pausedByAppServices;
-  int initialVolume = -1;
   QString connectedDeviceMacAddress;
   EarDetectionBehavior earDetectionBehavior = PauseWhenOneRemoved;
   QString m_deviceOutputName;

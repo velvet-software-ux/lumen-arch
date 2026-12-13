@@ -5,7 +5,6 @@
 #include "eardetection.hpp"
 #include "playerstatuswatcher.h"
 #include "pulseaudiocontroller.h"
-#include "snaptogrid.hpp"
 
 #include <QDebug>
 #include <QProcess>
@@ -159,28 +158,10 @@ void MediaController::handleConversationalAwareness(const QByteArray &data) {
     switch (flag) {
     case 0x01:
         LOG_INFO("Conversational awareness event: voice detected");
-
-        if (initialVolume == -1 && isActiveOutputDeviceAirPods()) {
-            QString sink = m_pulseAudio->getDefaultSink();
-            initialVolume = m_pulseAudio->getSinkVolume(sink);
-            LOG_DEBUG("Initial volume saved: " << initialVolume << "%");
-        }
-
-        if (initialVolume != -1) {
-            QString sink = m_pulseAudio->getDefaultSink();
-            // Snap CA-duck target to nearest 5% so the volume label
-            // matches the Quickshell keyboard-shortcut grid. Without
-            // this `initialVolume * 0.20` produces off-grid values like
-            // 7, 14, 19 etc. depending on user's starting volume.
-            int target = snapToGrid(static_cast<int>(initialVolume * 0.20));
-            m_pulseAudio->setSinkVolume(sink, target);
-            LOG_INFO("Volume lowered to " << target << "%");
-        }
         break;
 
     case 0x08:
         LOG_INFO("Conversational awareness disabled");
-        initialVolume = -1;
         break;
 
     case 0x09:
@@ -189,13 +170,6 @@ void MediaController::handleConversationalAwareness(const QByteArray &data) {
 
     default:
         LOG_INFO("Conversational awareness event: voice ended");
-
-        if (initialVolume != -1 && isActiveOutputDeviceAirPods()) {
-            QString sink = m_pulseAudio->getDefaultSink();
-            m_pulseAudio->setSinkVolume(sink, initialVolume);
-            LOG_INFO("Volume restored to " << initialVolume << "%");
-            initialVolume = -1;
-        }
         break;
     }
 }
@@ -285,12 +259,6 @@ bool MediaController::activateA2dpProfile() {
     LOG_INFO("Profile activated: " << preferredProfile);
   }
 
-  // AirPods stem swipes write 1/15 steps over AVRCP, so snap them onto the 5% grid.
-  QString sink = m_pulseAudio->getDefaultSink();
-  if (!sink.isEmpty() && sink.contains(connectedDeviceMacAddress)) {
-    m_pulseAudio->enableVolumeSnap(sink, 5);
-  }
-
   return true;
 }
 
@@ -362,9 +330,6 @@ QString MediaController::getActiveProfile() {
 void MediaController::removeAudioOutputDevice() {
   // A retry still in flight would resurrect the sink right after this tears it down.
   cancelPendingA2dpActivation();
-
-  // Disabling the snap needs no device name, so it runs before the guard that can return.
-  m_pulseAudio->enableVolumeSnap(QString(), 5);
 
   if (connectedDeviceMacAddress.isEmpty() || m_deviceOutputName.isEmpty()) {
     LOG_WARN("Connected device MAC address or output name is empty, cannot remove audio output device");

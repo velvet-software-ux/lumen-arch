@@ -77,11 +77,6 @@ lumen_airpods_add_test(tst_controlreconnect
     ../controlreconnect.hpp
 )
 
-lumen_airpods_add_test(tst_snaptogrid
-    tst_snaptogrid.cpp
-    ../snaptogrid.hpp
-)
-
 lumen_airpods_add_test(tst_ipcverb
     tst_ipcverb.cpp
     ../ipcverb.hpp
