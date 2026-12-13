@@ -119,19 +119,23 @@ Singleton {
         path: `${Paths.state}/scheme.json`
         watchChanges: true
         printErrors: false
+        blockWrites: false
 
         onFileChanged: reload()
         onLoaded: root.load(text(), false)
 
         onLoadFailed: error => {
-            if (error !== FileViewError.FileNotFound || fallback.loaded)
+            if (error !== FileViewError.FileNotFound)
                 return;
-            fallback.reload();
+            seeding = true;
+            seed.reload();
         }
+
+        property bool seeding: false
     }
 
     FileView {
-        id: fallback
+        id: seed
 
         path: Quickshell.shellPath("assets/schemes/default-dark.json")
         watchChanges: false
@@ -141,7 +145,19 @@ Singleton {
             if (schemeView.loaded)
                 return;
             root.load(text(), false);
+            if (schemeView.seeding) {
+                schemeView.seeding = false;
+                schemeView.setText(text());
+            }
         }
+    }
+
+    Process {
+        id: stateDir
+
+        command: ["mkdir", "-p", Paths.state]
+        running: true
+        onExited: schemeView.reload()
     }
 
     ImageAnalyser {

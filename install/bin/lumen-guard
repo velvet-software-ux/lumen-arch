@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+
+set -u
+
+self=$(readlink -f "${BASH_SOURCE[0]}")
+libdir=$(dirname "$(dirname "$self")")/lib
+. "$libdir/shells.sh"
+
+session=$(dirname "$self")/lumen-session
+interval=${LUMEN_GUARD_INTERVAL:-3}
+failures_file="$LUMEN_STATE_DIR/guard-failures"
+failure_limit=${LUMEN_GUARD_FAILURE_LIMIT:-3}
+
+kill_launcher() {
+    pkill -f 'omarchy-launch-shell' 2>/dev/null
+}
+
+failures() {
+    [[ -r $failures_file ]] && head -1 "$failures_file" || printf '0'
+}
+
+set_failures() {
+    mkdir -p "$LUMEN_STATE_DIR"
+    printf '%s\n' "$1" > "$failures_file"
+}
+
+while true; do
+    mode=$(lumen_mode)
+
+    if [[ $mode == lumen ]]; then
+        omarchy=$(lumen_omarchy_pids)
+
+        if [[ -n $omarchy ]]; then
+            kill_launcher
+            lumen_stop_pids $omarchy
+        fi
+
+        if [[ -z $(lumen_lumen_pids) ]]; then
+            if "$session" lumen >/dev/null 2>&1; then
+                set_failures 0
+            else
+                count=$(($(failures) + 1))
+                set_failures "$count"
+
+                if ((count >= failure_limit)); then
+                    lumen_set_mode omarchy
+                    set_failures 0
+                    notify-send -a lumen -i dialog-warning "Оболочка" "Lumen не запустилась, возвращаю Omarchy" 2>/dev/null
+                fi
+            fi
+        else
+            set_failures 0
+        fi
+    else
+        lumen_pids=$(lumen_lumen_pids)
+        if [[ -n $lumen_pids ]]; then
+            lumen_stop_pids $lumen_pids
+        fi
+
+        if [[ -z $(lumen_omarchy_pids) ]]; then
+            "$session" omarchy >/dev/null 2>&1
+        fi
+    fi
+
+    sleep "$interval"
+done

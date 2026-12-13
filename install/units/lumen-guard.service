@@ -1,0 +1,15 @@
+[Unit]
+Description=Lumen shell supervisor
+Documentation=https://github.com/lumen-dots/shell
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/lumen-guard
+Restart=always
+RestartSec=3
+Nice=5
+
+[Install]
+WantedBy=graphical-session.target

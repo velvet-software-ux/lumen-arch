@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+
+set -u
+
+self=$(readlink -f "${BASH_SOURCE[0]}")
+libdir=$(dirname "$(dirname "$self")")/lib
+. "$libdir/shells.sh"
+
+session=$(dirname "$self")/lumen-session
+
+case "$(lumen_mode)" in
+    lumen)
+        "$session" omarchy
+        notify-send -a lumen -i computer "Оболочка" "Включена оболочка Omarchy" 2>/dev/null
+        ;;
+    *)
+        "$session" lumen
+        notify-send -a lumen -i computer "Оболочка" "Включена Lumen" 2>/dev/null
+        ;;
+esac

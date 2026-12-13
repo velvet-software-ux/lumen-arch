@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+
+set -u
+
+self=$(readlink -f "${BASH_SOURCE[0]}")
+libdir=$(dirname "$(dirname "$self")")/lib
+. "$libdir/shells.sh"
+
+LUMEN_CONFIG="${LUMEN_CONFIG:-lumen}"
+
+start_lumen() {
+    lumen_stop_pids $(lumen_omarchy_pids)
+
+    if lumen_pids 'quickshell/(lumen|default)/shell[.]qml$' | grep -q .; then
+        return 0
+    fi
+
+    if command -v lumen >/dev/null 2>&1; then
+        setsid lumen shell -d >/dev/null 2>&1 &
+    else
+        setsid quickshell -n -c "$LUMEN_CONFIG" >/dev/null 2>&1 &
+    fi
+
+    lumen_wait_for 'quickshell/(lumen|default)/shell[.]qml$'
+}
+
+start_omarchy() {
+    lumen_stop_pids $(lumen_lumen_pids)
+
+    if lumen_omarchy_pids | grep -q .; then
+        return 0
+    fi
+
+    setsid /usr/share/omarchy/bin/omarchy-launch-shell >/dev/null 2>&1 &
+    lumen_wait_for '/omarchy/shell/shell[.]qml$'
+}
+
+case "${1:-}" in
+    lumen)
+        lumen_set_mode lumen
+        start_lumen
+        exit $?
+        ;;
+    omarchy)
+        lumen_set_mode omarchy
+        start_omarchy
+        exit $?
+        ;;
+    *)
+        if [[ $(lumen_mode) == omarchy ]]; then
+            start_omarchy
+        else
+            start_lumen
+        fi
+        ;;
+esac
