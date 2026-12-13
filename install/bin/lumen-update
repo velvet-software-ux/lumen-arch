@@ -11,6 +11,8 @@ REMOTE="${LUMEN_REMOTE:-origin}"
 BRANCH="${LUMEN_BRANCH:-master}"
 VERSION_FILE="VERSION"
 RAW_URL="${LUMEN_RAW_URL:-https://raw.githubusercontent.com/velvet-software-ux/lumen-arch/$BRANCH/$VERSION_FILE}"
+REPO_URL="${LUMEN_REPO_URL:-https://github.com/velvet-software-ux/lumen-arch}"
+AUTHOR="${LUMEN_AUTHOR:-Velvet}"
 
 say() { printf '%s\n' "$*"; }
 step() { printf '\n== %s\n' "$*"; }
@@ -188,16 +190,41 @@ cmd_apply() {
     say "Готово, версия $after"
 }
 
-cmd_status() {
-    if [[ -r $CHECK_FILE ]]; then
-        cat "$CHECK_FILE"
-        return 0
-    fi
+recent_commits() {
+    local dir=$1
+    [[ -d $dir/.git ]] || return 0
+    git -C "$dir" log -5 --format='%h%x1f%s%x1f%ad' --date=short 2>/dev/null | python3 -c '
+import json, sys
+rows = []
+for line in sys.stdin:
+    line = line.rstrip("\n")
+    if not line:
+        continue
+    parts = line.split("\x1f")
+    if len(parts) != 3:
+        continue
+    rows.append({"hash": parts[0], "subject": parts[1], "date": parts[2]})
+print(json.dumps(rows, ensure_ascii=False))
+'
+}
 
-    local dir installed=""
+cmd_status() {
+    local dir installed="" commits="[]"
     dir=$(source_dir) || dir=""
     [[ -n $dir ]] && installed=$(local_version "$dir")
-    printf '{"installed": "%s", "latest": "", "available": false, "message": "ещё не проверялось", "checked": 0}\n' "$installed"
+    [[ -n $dir ]] && commits=$(recent_commits "$dir")
+
+    local body='{"installed": "", "latest": "", "available": false, "message": "ещё не проверялось", "checked": 0}'
+    [[ -r $CHECK_FILE ]] && body=$(cat "$CHECK_FILE")
+
+    printf '%s' "$body" | python3 -c '
+import json, sys
+body = json.load(sys.stdin)
+body["repository"] = sys.argv[1]
+body["author"] = sys.argv[2]
+body["commits"] = json.loads(sys.argv[3])
+print(json.dumps(body, ensure_ascii=False))
+' "$REPO_URL" "${LUMEN_AUTHOR:-Velvet}" "$commits"
 }
 
 cmd_version() {
@@ -205,6 +232,7 @@ cmd_version() {
     dir=$(source_dir) || die "источник обновлений не найден"
     installed=$(local_version "$dir")
     printf 'версия:   %s\n' "$installed"
+    printf 'репозиторий: %s\n' "$REPO_URL"
     printf 'источник: %s\n' "$dir"
 }
 

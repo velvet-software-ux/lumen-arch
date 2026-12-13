@@ -14,17 +14,22 @@ Singleton {
 
     property string installed: ""
     property string latest: ""
-    property string date: ""
     property string message: ""
+    property string repository: "https://github.com/velvet-software-ux/lumen-arch"
+    property string author: "Velvet"
+    property var commits: []
     property bool available: false
     property bool checking: false
     property bool updating: false
     property bool checked: false
+    property int checkedAt: 0
+
+    property string notifiedVersion: ""
 
     readonly property string cachePath: `${Paths.cache}/update.json`
     readonly property string statePath: `${Paths.state}/update.json`
 
-    property string notifiedVersion: ""
+    readonly property int checkInterval: 15 * 60 * 1000
 
     signal changed()
     signal updateApplied()
@@ -35,6 +40,10 @@ Singleton {
 
         root.checking = true;
         checker.running = true;
+    }
+
+    function refresh() {
+        statusReader.running = true;
     }
 
     function apply() {
@@ -52,24 +61,6 @@ Singleton {
         Quickshell.execDetached(args);
     }
 
-    function readState(raw) {
-        let parsed = null;
-        try {
-            parsed = JSON.parse(raw);
-        } catch (e) {
-            return;
-        }
-
-        root.installed = String(parsed.installed ?? "");
-        root.latest = String(parsed.latest ?? "");
-        root.date = String(parsed.date ?? "");
-        root.message = String(parsed.message ?? "");
-        root.available = parsed.available === true;
-        root.checked = Number(parsed.checked ?? 0) > 0;
-        root.changed();
-        root.announce();
-    }
-
     function announce() {
         if (!root.available || root.latest === "")
             return;
@@ -80,15 +71,30 @@ Singleton {
         Toaster.toast(Tr.tr("Доступно обновление Lumen"), Tr.tr("Версия %1. Откройте настройки, вкладка Updates.").arg(root.latest), "system_update", Toast.Info);
     }
 
-    FileView {
-        id: cacheView
+    function applyState(raw) {
+        let parsed = null;
+        try {
+            parsed = JSON.parse(raw);
+        } catch (e) {
+            return;
+        }
 
-        path: root.cachePath
-        watchChanges: true
-        printErrors: false
+        root.installed = String(parsed.installed ?? "");
+        root.latest = String(parsed.latest ?? "");
+        root.message = String(parsed.message ?? "");
+        root.available = parsed.available === true;
+        root.checkedAt = Number(parsed.checked ?? 0);
+        root.checked = root.checkedAt > 0;
 
-        onLoaded: root.readState(text())
-        onFileChanged: reload()
+        if (typeof parsed.repository === "string" && parsed.repository !== "")
+            root.repository = parsed.repository;
+        if (typeof parsed.author === "string" && parsed.author !== "")
+            root.author = parsed.author;
+        if (Array.isArray(parsed.commits))
+            root.commits = parsed.commits;
+
+        root.changed();
+        root.announce();
     }
 
     Process {
@@ -99,7 +105,18 @@ Singleton {
 
         onExited: {
             root.checking = false;
-            cacheView.reload();
+            root.refresh();
+        }
+    }
+
+    Process {
+        id: statusReader
+
+        command: ["lumen-update", "status"]
+        running: false
+
+        stdout: StdioCollector {
+            onStreamFinished: root.applyState(text)
         }
     }
 
@@ -112,7 +129,7 @@ Singleton {
         onExited: code => {
             root.updating = false;
             if (code !== 0) {
-                root.message = "обновление не удалось";
+                root.message = Tr.tr("обновление не удалось");
                 root.changed();
                 return;
             }
@@ -121,10 +138,6 @@ Singleton {
         }
     }
 
-    // Фоновая проверка редкая: чаще всего версию ловят при запуске
-    // оболочки и при открытии вкладки Updates, а не фоновым опросом.
-    readonly property int checkInterval: 15 * 60 * 1000
-
     Timer {
         id: periodic
 
@@ -132,9 +145,12 @@ Singleton {
         running: true
         repeat: true
         triggeredOnStart: true
+
         onTriggered: {
             root.check();
             interval = root.checkInterval + Math.floor(Math.random() * 120000);
         }
     }
+
+    Component.onCompleted: root.refresh()
 }
